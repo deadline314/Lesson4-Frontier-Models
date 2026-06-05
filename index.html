@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Frontier AI 模型架構 · 入口</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Fraunces:opsz,wght@9..144,400;9..144,700;9..144,900&family=Noto+Serif+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4ead5;--paper:#fbf6e9;--ink:#3a342a;--ink-soft:#6b5d4a;--accent-coral:#e07a5f;--accent-mustard:#e3a857;--accent-sage:#81a684;--line:#4a3f30;--shadow:8px 8px 0 rgba(58,52,42,0.18);--radius:6px}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Noto Serif TC",serif;background:var(--bg);color:var(--ink);min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2rem;line-height:1.7}
+body::before{content:"";position:fixed;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23g)' opacity='0.04'/%3E%3C/svg%3E");pointer-events:none;z-index:0;opacity:0.5}
+.wrap{position:relative;z-index:1;max-width:880px;width:100%;text-align:center}
+.eyebrow{font-family:"Caveat",cursive;font-size:1.6rem;color:var(--accent-coral);margin-bottom:0.5rem}
+h1{font-family:"Fraunces",serif;font-size:clamp(2.2rem,6vw,3.6rem);font-weight:900;line-height:1.2;margin-bottom:0.75rem}
+.sub{color:var(--ink-soft);font-size:1.05rem;margin-bottom:2.5rem}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1.5rem}
+.card{display:block;text-decoration:none;color:inherit;background:var(--paper);border:2.5px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:2rem 1.75rem;text-align:left;transition:transform 0.18s,box-shadow 0.18s}
+.card:hover{transform:translate(-3px,-3px);box-shadow:11px 11px 0 rgba(58,52,42,0.22)}
+.card .tag{display:inline-block;font-family:"Caveat",cursive;font-size:1.2rem;padding:0.1rem 0.7rem;border-radius:var(--radius);margin-bottom:0.9rem}
+.card.web .tag{background:rgba(129,166,132,0.25);color:var(--accent-sage)}
+.card.slide .tag{background:rgba(227,168,87,0.25);color:var(--accent-mustard)}
+.card h2{font-family:"Fraunces",serif;font-size:1.5rem;font-weight:700;margin-bottom:0.5rem}
+.card p{color:var(--ink-soft);font-size:0.95rem}
+.card .go{display:inline-block;margin-top:1rem;font-weight:700;color:var(--accent-coral)}
+.card .go::after{content:" →";transition:margin 0.18s}
+.card:hover .go::after{margin-left:0.3rem}
+footer{position:relative;z-index:1;margin-top:3rem;color:var(--ink-soft);font-size:0.85rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">給學弟的架構巡禮 · 30 min</div>
+  <h1>Frontier AI 模型架構</h1>
+  <p class="sub">從 Diffusion 到 Sora,從 Transformer 到 Mamba — 選一個入口開始</p>
+  <div class="cards">
+    <a class="card web" href="./web/">
+      <span class="tag">導讀網頁</span>
+      <h2>現代 AI 模型架構導讀</h2>
+      <p>可捲動閱讀的長文版本,含目錄導覽與數學公式,適合細讀。</p>
+      <span class="go">開始閱讀</span>
+    </a>
+    <a class="card slide" href="./slide/">
+      <span class="tag">簡報</span>
+      <h2>Frontier AI 模型架構巡禮</h2>
+      <p>全螢幕投影片版本,適合上台講解與快速瀏覽重點。</p>
+      <span class="go">開始播放</span>
+    </a>
+  </div>
+</div>
+<footer>© Frontier AI 模型架構 · v1.0.0</footer>
+</body>
+</html>

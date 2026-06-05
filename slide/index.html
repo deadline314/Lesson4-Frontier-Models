@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Frontier AI 模型架構巡禮</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Fraunces:opsz,wght@9..144,400;9..144,700;9..144,900&family=Kalam:wght@400;700&family=Noto+Serif+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="deck-styles.css">
+<style>deck-stage:not(:defined){visibility:hidden}</style>
+</head>
+<body>
+
+<deck-stage width="1920" height="1080">
+
+<!-- 00 COVER -->
+<section data-label="封面">
+  <div class="slide cover">
+    <div class="eyebrow b" style="--i:0">給學弟的架構巡禮 · 30 min</div>
+    <h1 class="hero b" style="--i:1;margin-top:26px">
+      <span class="grad">Frontier AI</span><br>模型架構巡禮
+    </h1>
+    <div class="subhero b" style="--i:2">從 Diffusion 到 Sora，從 Transformer 到 Mamba，從 Whisper 到 Scaling Law</div>
+    <div class="row b" style="--i:3;margin-top:54px;gap:14px;flex-wrap:wrap">
+      <span class="pill">Diffusion</span><span class="pill">DiT</span><span class="pill">SAM</span>
+      <span class="pill">VLM</span><span class="pill">MoE</span><span class="pill">Mamba</span>
+      <span class="pill">RoPE · FlashAttn</span><span class="pill">Whisper</span><span class="pill">Scaling Law</span>
+    </div>
+  </div>
+</section>
+
+<!-- 01 ROADMAP -->
+<section data-label="課程地圖">
+  <div class="slide">
+    <div class="head"><div class="head-l">
+      <div class="eyebrow b">課程地圖</div>
+      <h2 class="title b" style="--i:1">一張圖看懂這趟旅程的走法</h2>
+    </div></div>
+    <div class="flow" style="gap:0;align-items:stretch;height:320px;margin:auto 0">
+      <div class="node coral b bx" style="--i:0;flex:1;text-align:left;padding:30px 26px;display:flex;flex-direction:column;justify-content:center">
+        <span class="ns" style="margin:0">段落 A</span>
+        <span class="nh" style="font-size:30px">影像生成</span>
+        <div class="hand" style="font-size:24px;color:var(--ink-soft);margin-top:14px;line-height:1.7">Diffusion<br>DiT → Sora</div>
+      </div>
+      <div class="arrow pulse b" style="--i:1"><b>→</b></div>
+      <div class="node blue b bx" style="--i:2;flex:1;text-align:left;padding:30px 26px;display:flex;flex-direction:column;justify-content:center">
+        <span class="ns" style="margin:0">段落 B</span>
+        <span class="nh" style="font-size:30px">影像理解</span>
+        <div class="hand" style="font-size:24px;color:var(--ink-soft);margin-top:14px;line-height:1.7">SAM / SAM 2<br>VLM</div>
+      </div>
+      <div class="arrow pulse b" style="--i:3"><b>→</b></div>
+      <div class="node mustard b bx" style="--i:4;flex:1.25;text-align:left;padding:30px 26px;display:flex;flex-direction:column;justify-content:center">
+        <span class="ns" style="margin:0">段落 C</span>
+        <span class="nh" style="font-size:30px">LLM 效率</span>
+        <div class="hand" style="font-size:24px;color:var(--ink-soft);margin-top:14px;line-height:1.7">MoE · Mamba<br>RoPE · FlashAttn</div>
+      </div>
+      <div class="arrow pulse b" style="--i:5"><b>→</b></div>
+      <div class="node sage b bx" style="--i:6;flex:1;text-align:left;padding:30px 26px;display:flex;flex-direction:column;justify-content:center">
+        <span class="ns" style="margin:0">段落 D</span>
+        <span class="nh" style="font-size:30px">聲音 + 全局</span>
+        <div class="hand" style="font-size:24px;color:var(--ink-soft);margin-top:14px;line-height:1.7">Whisper<br>Scaling Law</div>
+      </div>
+    </div>
+    <p class="lead small b mt-a" style="--i:7">四個段落、九個架構。我們不背論文，<strong>建立直覺 → 看清資料流 → 認出它在拼哪些積木</strong>。</p>
+  </div>
+</section>
+
+<!-- 02 BIG IDEA -->
+<section data-label="貫穿全場的念頭">
+  <div class="slide">
+    <div class="head"><div class="head-l">
+      <div class="eyebrow b">先記住一句話</div>
+      <h2 class="title b" style="--i:1">貫穿全場的一個念頭</h2>
+    </div></div>
+    <div class="g2 fill" style="align-items:center">
+      <div class="card tilt-l b" style="--i:2">
+        <span class="tag coral">💡 核心直覺</span>
+        <p class="intuition">幾乎所有現代模型，<br>都在做同一件事：<br><strong class="c-coral">把任務改寫成「序列預測」</strong>，<br>再交給最強的序列引擎去學。</p>
+      </div>
+      <ul class="blist b" style="--i:3">
+        <li><b>Diffusion</b> 預測一串<strong>噪聲</strong></li>
+        <li class="blue"><b>DETR / SAM</b> 預測一個<strong>物件 / 遮罩的集合</strong></li>
+        <li class="mustard"><b>VLM</b> 把圖變成 <strong>token</strong> 接到語言序列</li>
+        <li class="sage"><b>Whisper</b> 把語音轉成 <strong>文字 token</strong></li>
+        <li class="plum">而 <b>Transformer</b> 之所以橫掃，是因為它是<strong>最強的序列預測引擎</strong></li>
+      </ul>
+    </div>
+    <p class="lead small b mt-a" style="--i:4">接下來每個架構，我們都回到這句話：它把什麼變成了序列？</p>
+  </div>
+</section>
+
+<!-- 03 SECTION A -->
+<section data-label="段落A 影像生成">
+  <div class="slide section-slide">
+    <div class="kicker b">Part A</div>
+    <div class="snum b" style="--i:1">A</div>
+    <div class="sname subtitle b" style="--i:2" >影像生成的革命</div>
+    <div class="slist b" style="--i:3">
+      <span class="pill on">Diffusion — 從噪聲長出圖像</span>
+      <span class="pill on">DiT → Sora — 換上 Transformer 骨幹</span>
+    </div>
+  </div>
+</section>
+
+<!-- 04 DIFFUSION intuition -->
+<section data-label="Diffusion 直覺">
+  <div class="slide">
+    <div class="head">
+      <div class="head-l">
+        <div class="eyebrow b">Diffusion Model · DDPM</div>
+        <h2 class="title b" style="--i:1">Diffusion — <span class="en">從噪聲長出圖像</span></h2>
+      </div>
+      <div class="evo b" style="--i:1">
+        <span class="chip from">← 起點 <b>影像生成</b></span>
+        <span class="chip to">→ 接 <b>DiT / Sora</b></span>
+      </div>
+    </div>
+    <div class="g2 fill" style="align-items:center">
+      <div class="card tilt-l b" style="--i:2">
+        <span class="tag coral">💡 直覺</span>
+        <p class="intuition">拿一張清晰照片，往上面<strong>慢慢撒鹽</strong>，撒一千次後變成純雜訊。<br><br>Diffusion 做的事，就是<strong class="c-coral">學會把這個過程倒帶回去</strong>。</p>
+      </div>
+      <div class="col" style="gap:22px">
+        <p class="lead">每一步模型只回答一個小問題：</p>
+        <div class="card b" style="--i:3;padding:26px 32px">
+          <p class="hand" style="font-size:34px;color:var(--ink)">「這張髒髒的圖，比起一秒前，<strong class="c-coral">多了哪些雜訊</strong>？」</p>
+        </div>
+        <p class="lead small b" style="--i:4">把預測到的雜訊減掉，圖就乾淨一點點。重複幾十次，<strong>純雜訊就長成一張新圖</strong>。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 05 DIFFUSION architecture + denoise animation -->
+<section data-label="Diffusion 架構">
+  <div class="slide">
+    <div class="head"><div class="head-l">
+      <div class="eyebrow b">Diffusion Model · 兩個過程 + U-Net</div>
+      <h2 class="title b" style="--i:1">加噪用來「出題」，去噪網路負責「解題」</h2>
+    </div></div>
+    <div class="g2 fill" style="grid-template-columns:1.05fr .95fr;align-items:center">
+      <div class="col" style="gap:26px">
+        <div class="flow col b" style="--i:2;gap:0">
+          <div class="row" style="align-items:center;gap:0;width:100%">
+            <div class="node sage" style="flex:1"><span class="nh">x₀ 乾淨圖</span></div>
+            <div class="arrow pulse"><b>→</b></div>
+            <div class="node" style="flex:.7"><span class="ns" style="margin:0">逐步加噪</span><span class="nh" style="font-size:24px">+ε</span></div>
+            <div class="arrow pulse"><b>→</b></div>
+            <div class="node solid" style="flex:1"><span class="nh">x_T 純雜訊</span></div>
+          </div>
+          <div class="hand" style="text-align:center;font-size:24px;color:var(--ink-faint);padding:8px 0">Forward：製造訓練資料（可一步跳到任意 t）</div>
+          <div class="row" style="align-items:center;gap:0;width:100%">
+            <div class="node solid" style="flex:1"><span class="nh">x_T 純雜訊</span></div>
+            <div class="arrow pulse"><b>→</b></div>
+            <div class="node coral" style="flex:.9"><span class="ns" style="margin:0">預測噪聲並減去</span><span class="nh" style="font-size:24px">ε_θ(xₜ,t)</span></div>
+            <div class="arrow pulse"><b>→</b></div>
+            <div class="node sage" style="flex:1"><span class="nh">x₀ 生成圖</span></div>
+          </div>
+          <div class="hand" style="text-align:center;font-size:24px;color:var(--ink-faint);padding:8px 0">Reverse：模型學會反轉</div>
+        </div>
+        <div class="card b" style="--i:3;padding:24px 30px">
+          <p class="small"><strong>訓練 loss 簡單到不可思議：</strong></p>
+          <div class="formula" style="margin-top:14px;font-size:30px">𝓛 = ‖ ε − ε<sub>θ</sub>(xₜ, t) ‖²　<span class="hand" style="font-size:26px;color:var(--coral)">就是 MSE</span></div>
+        </div>
+      </div>
+      <div class="col center" style="gap:18px">
+        <div class="hand" style="font-size:25px;color:var(--ink-soft);white-space:nowrap">去噪動畫：純雜訊 → 圖像</div>
+        <div class="denoise b" style="--i:4;width:430px;height:330px">
+          <div class="img"></div>
+          <div class="noise"></div>
+          <div class="sweep"></div>
+          <div class="lbl">U-Net 每步預測噪聲並減去</div>
+        </div>
+        <p class="micro" style="max-width:430px;text-align:center">U-Net 的 <strong>skip connection</strong> 把 Encoder 的高頻細節捷徑傳給 Decoder，所以生成的圖不會糊。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 06 DiT why -->
+<section data-label="DiT 為什麼">
+  <div class="slide">
+    <div class="head">
+      <div class="head-l">
+        <div class="eyebrow b">Diffusion Transformer · DiT</div>
+        <h2 class="title b" style="--i:1">DiT — <span class="en">把 U-Net 換成 Transformer</span></h2>
+      </div>
+      <div class="evo b" style="--i:1">
+        <span class="chip from">← 來自 <b>Diffusion + ViT</b></span>
+        <span class="chip to">→ 長成 <b>Sora</b></span>
+      </div>
+    </div>
+    <div class="g2 fill" style="align-items:center">
+      <div class="card tilt-r b" style="--i:2">
+        <span class="tag blue">💡 動機</span>
+        <p class="intuition">U-Net 在 Diffusion 上很好，<br>但它<strong>不太 scale</strong>。<br><br>而 Transformer 早被 GPT、ViT 證明：<br><strong class="c-blue">加參數、加資料、加算力，效果穩定變好。</strong></p>
+      </div>
+      <div class="col" style="gap:22px">
+        <p class="lead">Peebles &amp; Xie 的問題很直接 —</p>
+        <div class="card b" style="--i:3;padding:24px 30px">
+          <p class="hand" style="font-size:33px;color:var(--ink)">「能不能把去噪器從 U-Net <strong class="c-coral">換成 Transformer</strong>？」<br><span style="color:var(--ink-soft)">答案是可以，而且 scaling 曲線非常漂亮。</span></p>
+        </div>
+        <ul class="blist small b" style="--i:4">
+          <li class="blue">Latent 切成 <b>patch → token</b>（像 ViT）</li>
+          <li class="mustard">條件（時間步、類別）用 <b>adaLN-Zero</b> 注入</li>
+          <li class="sage">Stable Diffusion 3、Flux、Sora <b>全是 DiT 家族</b></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 07 DiT -> Sora -->
+<section data-label="DiT 到 Sora">
+  <div class="slide">
+    <div class="head"><div class="head-l">
+      <div class="eyebrow b">DiT → Sora · 演進</div>
+      <h2 class="title b" style="--i:1">同一招，從 2D 圖延伸到 3D 時空</h2>
+    </div></div>
+    <div class="col fill center" style="gap:30px">
+      <div class="row b" style="--i:2;align-items:center;gap:0;width:100%;max-width:1500px">
+        <div class="node blue" style="flex:1"><span class="ns" style="margin:0">DiT（2D 圖像）</span><span class="nh" style="font-size:24px">圖 → VAE → 2D Latent</span></div>
+        <div class="arrow"><b>→</b></div>
+        <div class="node blue" style="flex:1"><span class="nh" style="font-size:24px">切 2D patch</span><span class="ns">256 個 token</span></div>
+        <div class="arrow"><b>→</b></div>
+        <div class="node coral" style="flex:1"><span class="nh" style="font-size:24px">DiT Transformer</span><span class="ns">預測噪聲</span></div>
+      </div>
+      <div class="hand pulse" style="font-size:30px;color:var(--coral);white-space:nowrap">↓ 多加一條「時間軸」</div>
+      <div class="row b" style="--i:3;align-items:center;gap:0;width:100%;max-width:1500px">
+        <div class="node sage" style="flex:1"><span class="ns" style="margin:0">Sora（3D 影片）</span><span class="nh" style="font-size:24px">影片 → 時空 VAE</span></div>
+        <div class="arrow"><b>→</b></div>
+        <div class="node sage" style="flex:1"><span class="nh" style="font-size:24px">切 Spacetime patch</span><span class="ns">時間+空間一起切</span></div>
+        <div class="arrow"><b>→</b></div>
+        <div class="node coral" style="flex:1"><span class="nh" style="font-size:24px">同一個 DiT</span><span class="ns">+ 3D 位置編碼</span></div>
+      </div>
+      <div class="card b" style="--i:4;padding:22px 36px;max-width:1500px">
+        <p class="small" style="text-align:center">架構不再卡死輸入大小 → <strong>Sora 能生成任意解析度、任意長度的影片</strong>。這就是「<span class="c-coral">Diffusion 給穩定，Transformer 給 scaling</span>」的強強聯手。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 08 SECTION B -->
+<section data-label="段落B 影像理解">
+  <div class="slide section-slide">
+    <div class="kicker b">Part B</div>
+    <div class="snum b" style="--i:1">B</div>
+    <div class="sname subtitle b" style="--i:2">影像理解的進化</div>
+    <div class="slist b" style="--i:3">
+      <span class="pill on">SAM / SAM 2 — 可提示分割之王</span>
+      <span class="pill on">VLM — 讓 LLM 長出眼睛</span>
+    </div>
+  </div>
+</section>
+
+<!-- 09 SAM -->
+<section data-label="SAM 架構">
+  <div class="slide">
+    <div class="head">
+      <div class="head-l">
+        <div class="eyebrow b">Segment Anything Model · SAM</div>
+        <h2 class="title b" style="--i:1">SAM — <span class="en">可提示分割之王</span></h2>
+      </div>
+      <div class="evo b" style="--i:1">
+        <span class="chip from">← 借用 <b>ViT</b> 當 backbone</span>
+        <span class="chip to">→ 升級 <b>SAM 2（影片）</b></span>
+      </div>
+    </div>
+    <div class="g2 fill" style="grid-template-columns:1.15fr .85fr;align-items:center">
+      <div class="col" style="gap:22px">
+        <div class="card tilt-l b" style="--i:2;padding:24px 30px">
+          <span class="tag mustard">💡 直覺</span>
+          <p class="intuition" style="font-size:31px">訓一個基底模型，使用者用<strong>「提示」（點、框、文字）</strong>告訴它要切什麼 —— <strong class="c-mustard">就像 GPT 用 prompt 控制輸出。</strong></p>
+        </div>
+        <div class="flow col b" style="--i:3;gap:0">
+          <div class="row" style="align-items:center;gap:0">
+            <div class="node blue" style="flex:1.3"><span class="nh" style="font-size:24px">Image Encoder</span><span class="ns">ViT-H · 632M · ~0.15s<br><b>只需跑一次</b></span></div>
+            <div class="arrow"><b>→</b></div>
+            <div class="node" style="flex:1"><span class="nh" style="font-size:24px">Image Embedding</span></div>
+          </div>
+          <div class="row" style="align-items:center;gap:16px;margin-top:14px">
+            <div class="node mustard" style="flex:1.1"><span class="nh" style="font-size:24px">Prompt Encoder</span><span class="ns">點 / 框 / mask / 文字</span></div>
+            <div class="arrow"><b>↘</b></div>
+            <div class="node coral" style="flex:1.3"><span class="nh" style="font-size:24px">Mask Decoder</span><span class="ns">4M · ~10ms · 即時互動<br>輸出 <b>3 個候選 mask</b></span></div>
+          </div>
+        </div>
+        <p class="micro b" style="--i:4"><strong>效率的秘密</strong>：重的 encoder 只算一次，之後每點一下只跑毫秒級的 decoder。</p>
+      </div>
+      <div class="col center" style="gap:16px">
+        <div class="hand" style="font-size:24px;color:var(--ink-soft);white-space:nowrap">點一下 → mask 即時長出來</div>
+        <svg viewBox="0 0 360 280" width="430" style="border:3px solid var(--line);border-radius:12px;background:#eaf1f7;box-shadow:var(--shadow)">
+          <ellipse cx="170" cy="160" rx="120" ry="80" fill="#cdb89a" opacity=".5"/>
+          <path d="M110 150 q-6 -46 38 -54 q40 -8 60 18 q34 -2 40 30 q6 34 -24 50 q-10 40 -56 34 q-44 6 -62 -28 q-30 -16 4 -50 z" fill="#e07a5f" opacity=".28"/>
+          <path class="sam-mask" d="M110 150 q-6 -46 38 -54 q40 -8 60 18 q34 -2 40 30 q6 34 -24 50 q-10 40 -56 34 q-44 6 -62 -28 q-30 -16 4 -50 z" fill="none" stroke="#e07a5f" stroke-width="4" stroke-linejoin="round"/>
+          <circle class="sam-dot" cx="168" cy="150" r="9" fill="#fff" stroke="#3a342a" stroke-width="3"/>
+        </svg>
+        <p class="micro" style="max-width:430px;text-align:center"><strong>SA-1B</strong>：1,100 萬張圖、11 億個 mask，史上最大分割資料集。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 SAM 2 -->
+<section data-label="SAM 2 影片">
+  <div class="slide">
+    <div class="head">
+      <div class="head-l">
+        <div class="eyebrow b">SAM 2 · 演進</div>
+        <h2 class="title b" style="--i:1">把「記憶」掛上去，一點就追完整段影片</h2>
+      </div>
+      <div class="evo b" style="--i:1"><span class="chip from">← 來自 <b>SAM</b></span></div>
+    </div>
+    <div class="col fill center" style="gap:30px">
+      <div class="row b" style="--i:2;align-items:stretch;gap:0;width:100%;max-width:1560px">
+        <div class="node sage" style="flex:1"><span class="nh" style="font-size:24px">第 1 幀點一下</span><span class="ns">給定物體</span></div>
+        <div class="arrow"><b>→</b></div>
+        <div class="node mustard" style="flex:1"><span class="nh" style="font-size:24px">Memory Encoder</span><span class="ns">把該幀特徵壓縮</span></div>
+        <div class="arrow"><b>→</b></div>
+        <div class="node blue" style="flex:1"><span class="nh" style="font-size:24px">Memory Bank</span><span class="ns">存最近 N 幀記憶</span></div>
+        <div class="arrow"><b>→</b></div>
+        <div class="node coral" style="flex:1.1"><span class="nh" style="font-size:24px">Memory Attention</span><span class="ns">當前幀 attend 過去</span></div>
+        <div class="arrow"><b>→</b></div>
+        <div class="node" style="flex:1"><span class="nh" style="font-size:24px">Mask Decoder</span><span class="ns">預測這一幀 mask</span></div>
+      </div>
+      <div class="hand pulse" style="font-size:27px;color:var(--coral);white-space:nowrap">↑ 每幀的結果又存回 Memory Bank，形成迴圈</div>
+      <div class="g2 b" style="--i:3;max-width:1560px;width:100%;gap:30px">
+        <div class="card" style="padding:24px 30px"><p class="small"><strong class="c-coral">遮擋也能找回</strong>：物體被擋住時，Memory Attention 可以跨過遮擋幀，直接 attend 到它<strong>消失前</strong>還完整可見的特徵。</p></div>
+        <div class="card" style="padding:24px 30px"><p class="small"><strong class="c-sage">更快更小</strong>：image encoder 從 ViT-H 換成 <strong>Hiera</strong>（分層式 MAE），多尺度、token 更少、速度更快。</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 11 VLM problem -->
+<section data-label="VLM 核心問題">
+  <div class="slide">
+    <div class="head">
+      <div class="head-l">
+        <div class="eyebrow b">Vision-Language Model · VLM</div>
+        <h2 class="title b" style="--i:1">VLM — <span class="en">讓 LLM 長出眼睛</span></h2>
+      </div>
+      <div class="evo b" style="--i:1"><span class="chip to">→ 通往 <b>GPT-4o 原生多模態</b></span></div>
+    </div>
+    <div class="col fill center" style="gap:34px">
+      <div class="card tilt-l b" style="--i:2;max-width:1300px">
+        <span class="tag plum">💡 核心問題</span>
+        <p class="intuition" style="text-align:center">LLM 只懂 <strong>text token</strong>，視覺編碼器吐的是 <strong>image embedding</strong>。<br>這是<strong class="c-plum">兩個不同空間的向量 —— 怎麼接起來？</strong></p>
+      </div>
+      <div class="row b" style="--i:3;align-items:center;gap:0;max-width:1400px;width:100%">
+        <div class="node blue" style="flex:1"><span class="nh" style="font-size:24px">圖片</span><span class="ns">→ ViT / CLIP →<br>image embedding（空間 A）</span></div>
+        <div class="arrow" style="font-size:54px;color:var(--plum)"><b>?</b></div>
+        <div class="node mustard" style="flex:1"><span class="nh" style="font-size:24px">文字</span><span class="ns">→ Tokenizer →<br>text token（空間 B）</span></div>
+      </div>
+      <p class="lead small b" style="--i:4;text-align:center">下一頁：三種把「眼睛」接到「大腦」的做法。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 12 VLM three ways -->
+<section data-label="VLM 三種接法">
+  <div class="slide">
+    <div class="head"><div class="head-l">
+      <div class="eyebrow b">VLM · 三種接法</div>
+      <h2 class="title b" style="--i:1">從「外掛眼睛」到「原生多模態」</h2>
+    </div></div>
+    <div class="row fill" style="gap:30px;align-items:stretch">
+      <div class="card b" style="--i:2;flex:1;display:flex;flex-direction:column;gap:16px">
+        <span class="tag sage">① MLP 投影</span>
+        <div class="hand" style="font-size:26px;color:var(--ink-soft);margin-top:6px">LLaVA</div>
+        <div class="ddiv"></div>
+        <p class="small">CLIP 出 576 個 image token → <strong>2 層 MLP</strong> 翻譯到 LLM 空間 → 直接接上文字 token。</p>
+        <ul class="blist small" style="gap:12px;margin-top:auto">
+          <li class="sage" style="font-size:24px;padding-left:38px"><b>簡單、好訓</b></li>
+          <li class="sage" style="font-size:24px;padding-left:38px">視覺 token 多，吃 context</li>
+        </ul>
+      </div>
+      <div class="card b" style="--i:3;flex:1;display:flex;flex-direction:column;gap:16px">
+        <span class="tag blue">② Cross-Attn Resampler</span>
+        <div class="hand" style="font-size:26px;color:var(--ink-soft);margin-top:6px">Qwen-VL · BLIP-2</div>
+        <div class="ddiv"></div>
+        <p class="small"><strong>256 個可學習 query</strong> 去 cross-attend 圖像特徵，把任意大小的圖壓成固定長度。</p>
+        <ul class="blist small" style="gap:12px;margin-top:auto">
+          <li class="blue" style="font-size:24px;padding-left:38px"><b>token 數可控</b></li>
+          <li class="blue" style="font-size:24px;padding-left:38px">架構較複雜、難訓</li>
+        </ul>
+      </div>
+      <div class="card b" style="--i:4;flex:1;display:flex;flex-direction:column;gap:16px">
+        <span class="tag plum">③ 原生統一</span>
+        <div class="hand" style="font-size:26px;color:var(--ink-soft);margin-top:6px">GPT-4o · Gemini</div>
+        <div class="ddiv"></div>
+        <p class="small">不外接視覺，<strong>從 pretrain 就把圖像 token 和文字 token 混在一起學</strong>。</p>
+        <ul class="blist small" style="gap:12px;margin-top:auto">
+          <li class="plum" style="font-size:24px;padding-left:38px"><b>真正端到端</b></li>
+          <li class="plum" style="font-size:24px;padding-left:38px">計算量極大</li>
+        </ul>
+      </div>
+    </div>
+    <p class="micro b mt-a" style="--i:5">比喻：Resampler 像帶 256 個筆記格進圖書館 —— 只帶走精煉筆記，而非整櫃原書。</p>
+  </div>
+</section>
+
+<!-- 13 SECTION C -->
+<section data-label="段落C LLM效率">
+  <div class="slide section-slide">
+    <div class="kicker b">Part C</div>
+    <div class="snum b" style="--i:1">C</div>
+    <div class="sname subtitle b" style="--i:2">LLM 的效率革命</div>
+    <div class="slist b" style="--i:3">
+      <span class="pill on">MoE — 稀疏激活的專家系統</span>
+      <span class="pill on">Mamba / SSM — 線性架構</span>
+      <span class="pill on">RoPE &amp; FlashAttention</span>
+    </div>
+  </div>
+</section>
+
+<!-- 14 MoE routing -->
+<section data-label="MoE 路由">
+  <div class="slide">
+    <div class="head">
+      <div class="head-l">
+        <div class="eyebrow b">Mixture of Experts · MoE</div>
+        <h2 class="title b" style="--i:1">MoE — <span class="en">只叫相關的專家上工</span></h2>
+      </div>
+      <div class="evo b" style="--i:1"><span class="chip to">→ 撐起 <b>GPT-4 · DeepSeek V3</b></span></div>
+    </div>
+    <div class="g2 fill" style="grid-template-columns:1fr 1fr;align-items:center">
+      <div class="col" style="gap:22px">
+        <div class="card tilt-l b" style="--i:2;padding:24px 30px">
+          <span class="tag coral">💡 直覺</span>
+          <p class="intuition" style="font-size:31px">與其讓<strong>全部腦細胞</strong>都工作，不如只叫<strong class="c-coral">「相關的專家」</strong>上工。</p>
+        </div>
+        <div class="flow b" style="--i:3;align-items:center;gap:0">
+          <div class="node solid" style="flex:1"><span class="nh" style="font-size:24px">Token</span></div>
+          <div class="arrow"><b>→</b></div>
+          <div class="node mustard" style="flex:1.2"><span class="nh" style="font-size:24px">Router</span><span class="ns">linear + softmax</span></div>
+          <div class="arrow"><b>→</b></div>
+          <div class="node sage" style="flex:1.3"><span class="nh" style="font-size:24px">Top-2 Experts</span><span class="ns">加權求和</span></div>
+        </div>
+        <div class="statgrid b" style="--i:4;grid-template-columns:1fr 1fr;gap:20px">
+          <div class="stat" style="padding:20px 24px"><div class="v">47B</div><div class="k">總參數（知識容量）</div></div>
+          <div class="stat" style="padding:20px 24px"><div class="v" style="color:var(--sage)">13B</div><div class="k">每 token 活化（推理快）</div></div>
+        </div>
+      </div>
+      <div class="col center" style="gap:18px">
+        <div class="hand" style="font-size:24px;color:var(--ink-soft);white-space:nowrap">8 個專家，每個 token 只點亮 2 個</div>
+        <div class="experts b" style="--i:4;width:480px">
+          <div class="expert">E0</div><div class="expert on">E1</div><div class="expert">E2</div><div class="expert on">E3</div>
+          <div class="expert">E4</div><div class="expert">E5</div><div class="expert">E6</div><div class="expert">E7</div>
+        </div>
+        <p class="micro" style="max-width:480px;text-align:center">Mixtral 8×7B：總參數接近 47B 的知識量，推理速度卻接近 13B 的小模型。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 15 MoE cost -->
+<section data-label="MoE 代價">
+  <div class="slide">
+    <div class="head"><div class="head-l">
+      <div class="eyebrow b">MoE · 稀疏的代價</div>
+      <h2 class="title b" style="--i:1">省了算力，但換來三個新麻煩</h2>
+    </div></div>
+    <div class="row fill" style="gap:30px;align-items:stretch">
+      <div class="card b" style="--i:2;flex:1;display:flex;flex-direction:column;gap:14px">
+        <span class="tag coral">① 負載均衡</span>
+        <p class="small" style="margin-top:6px">Router 老把 token 送同一個專家 → 其他專家學不到東西（<strong>expert collapse</strong>）。</p>
+        <div class="card" style="padding:16px 20px;background:var(--paper-2);margin-top:auto">
+          <p class="micro"><strong>解法</strong>：加 auxiliary loss 鼓勵 router 把 token 平均分給每個專家。</p>
+        </div>
+      </div>
+      <div class="card b" style="--i:3;flex:1;display:flex;flex-direction:column;gap:14px">
+        <span class="tag mustard">② 記憶體</span>
+        <p class="small" style="margin-top:6px">每次只跑 2 個，但 <strong>8 個都得放在 VRAM</strong>。47B × 2 bytes ≈ 94 GB。</p>
+        <div class="card" style="padding:16px 20px;background:var(--paper-2);margin-top:auto">
+          <p class="micro"><strong>解法</strong>：量化（INT4 → ~24 GB）、把閒置 expert offload 到 CPU。</p>
+        </div>
+      </div>
+      <div class="card b" style="--i:4;flex:1;display:flex;flex-direction:column;gap:14px">
+        <span class="tag blue">③ 通訊成本</span>
+        <p class="small" style="margin-top:6px">分散式訓練時 token 要被 route 到不同 GPU 上的專家，<strong>all-to-all 通訊很貴</strong>。</p>
+        <div class="card" style="padding:16px 20px;background:var(--paper-2);margin-top:auto">
+          <p class="micro"><strong>解法</strong>：Expert Parallelism + 通訊優化（如 aux-loss-free 均衡）。</p>
+        </div>
+      </div>
+    </div>
+    <p class="micro b mt-a" style="--i:5">為什麼工業界還是愛它？因為它<strong>繞過 Chinchilla 瓶頸</strong>：固定推理算力下塞進更多總知識。</p>
+  </div>
+</section>
+
+<!-- 16 Mamba pain -->
+<section data-label="Mamba 痛點">
+  <div class="slide">
+    <div class="head">
+      <div class="head-l">
+        <div class="eyebrow b">Mamba / State Space Model</div>
+        <h2 class="title b" style="--i:1">Mamba — <span class="en">挑戰 O(n²) 的線性架構</span></h2>
+      </div>
+      <div class="evo b" style="--i:1"><span class="chip from">← 對手是 <b>Transformer Attention</b></span></div>
+    </div>
+    <div class="g2 fill" style="align-items:center">
+      <div class="card tilt-l b" style="--i:2">
+        <span class="tag sage">💡 痛點</span>
+        <p class="intuition" style="font-size:31px">Self-attention 是 <strong>O(n²)</strong> 計算與記憶體。<br>序列長度翻倍，成本就<strong class="c-coral">翻四倍</strong>，KV cache 吃光顯存。<br><br>能不能做到 <strong class="c-sage">O(n)</strong>，又記得住長期依賴？</p>
+      </div>
+      <div class="col" style="gap:22px">
+        <p class="lead small">答案來自控制理論的老朋友 —— <strong>狀態空間模型 (SSM)</strong>：</p>
+        <div class="card b" style="--i:3;padding:24px 30px;text-align:center">
+          <div class="formula" style="font-size:30px">hₜ = Ā·hₜ₋₁ + B̄·xₜ　　yₜ = C·hₜ</div>
+          <p class="micro" style="margin-top:14px">這其實就是一個 RNN —— 但 A,B,C 結構化後可等效成 convolution。</p>
+        </div>
+        <div class="row b" style="--i:4;gap:20px">
+          <div class="card" style="flex:1;padding:20px 24px;text-align:center"><div class="hand" style="font-size:28px;color:var(--sage)">訓練時像 CNN</div><p class="micro">平行計算</p></div>
+          <div class="card" style="flex:1;padding:20px 24px;text-align:center"><div class="hand" style="font-size:28px;color:var(--blue)">推理時像 RNN</div><p class="micro">線性、O(1) per step</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 17 Mamba selective -->
+<section data-label="Mamba Selective Scan">
+  <div class="slide">
+    <div class="head"><div class="head-l">
+      <div class="eyebrow b">Mamba · Selective Scan</div>
+      <h2 class="title b" style="--i:1">關鍵突破：讓模型自己決定記什麼、忘什麼</h2>
+    </div></div>
+    <div class="g2 fill" style="grid-template-columns:1.05fr .95fr;align-items:center">
+      <div class="col" style="gap:22px">
+        <div class="card b" style="--i:2;padding:24px 30px">
+          <p class="small">原始 SSM 的 A,B,C 是<strong>固定的</strong>，記性平均。Mamba 讓 <strong class="c-coral">B、C、Δ 都依賴輸入</strong> —— 這就是 selective：</p>
+        </div>
+        <ul class="blist small b" style="--i:3">
+          <li class="coral">關鍵字（如 "France"）→ <b>B 大</b>，強力寫入 state</li>
+          <li class="sage">填充詞（如 "of"）→ <b>B 小、A≈1</b>，保留舊記憶、略過它</li>
+          <li class="blue">該翻頁了 → <b>A≈0</b>，把過去的 state reset</li>
+        </ul>
+        <div class="card" style="padding:18px 24px;background:var(--paper-2)">
+          <p class="micro">像聽演講：大腦自動濾掉「嗯、啊」，但<strong>關鍵結論會特別記住</strong>。</p>
+        </div>
+      </div>
+      <div class="col center" style="gap:18px">
+        <div class="hand" style="font-size:24px;color:var(--ink-soft);white-space:nowrap">hidden state 隨 token 流入而更新</div>
+        <div class="mbars b" style="--i:4">
+          <div class="mbar" style="--i:0;height:30%"></div>
+          <div class="mbar" style="--i:1;height:48%;background:var(--mustard)"></div>
+          <div class="mbar" style="--i:2;height:40%"></div>
+          <div class="mbar" style="--i:3;height:88%;background:var(--coral)"></div>
+          <div class="mbar" style="--i:4;height:62%;background:var(--coral)"></div>
+          <div class="mbar" style="--i:5;height:50%"></div>
+          <div class="mbar" style="--i:6;height:70%;background:var(--coral)"></div>
+          <div class="mbar" style="--i:7;height:44%"></div>
+        </div>
+        <div class="card" style="padding:18px 24px;max-width:480px">
+          <p class="micro"><strong>代價</strong>：固定大小的 state 是<strong class="c-coral">有損壓縮</strong> —— 精確檢索「第 37 頁第 2 行」的能力弱於 Attention。所以趨勢是 <strong>Hybrid</strong>（如 Jamba：80% Mamba + 20% Attention）。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 18 RoPE -->
+<section data-label="RoPE">
+  <div class="slide">
+    <div class="head">
+      <div class="head-l">
+        <div class="eyebrow b">Rotary Position Embedding · RoPE</div>
+        <h2 class="title b" style="--i:1">RoPE — <span class="en">把位置變成「旋轉」</span></h2>
+      </div>
+      <div class="evo b" style="--i:1"><span class="chip to">→ 撐起 <b>128k 長文本</b></span></div>
+    </div>
+    <div class="g2 fill" style="grid-template-columns:1.1fr .9fr;align-items:center">
+      <div class="col" style="gap:22px">
+        <div class="card tilt-l b" style="--i:2;padding:24px 30px">
+          <span class="tag blue">💡 洞見</span>
+          <p class="intuition" style="font-size:30px">不要直接編碼「絕對位置」，<br>而是讓 attention 的內積<strong class="c-blue">自然反映「相對距離」</strong>。</p>
+        </div>
+        <div class="card b" style="--i:3;padding:24px 30px;text-align:center">
+          <p class="small">位置 m 的向量旋轉 m·θ 角度，內積後：</p>
+          <div class="formula" style="margin-top:12px;font-size:32px">qₘ · kₙ = q<sup>T</sup> R<sub>(n−m)</sub> k</div>
+          <p class="micro" style="margin-top:12px">結果<strong>只依賴 (n−m)</strong> —— 相對位置！而且不增加任何參數。</p>
+        </div>
+        <p class="micro b" style="--i:4"><strong>外推</strong>：推理時加大 base frequency（NTK / YaRN），訓在 4k 就能推到 128k+ 不崩。</p>
+      </div>
+      <div class="col center" style="gap:16px">
+        <div class="hand" style="font-size:24px;color:var(--ink-soft);white-space:nowrap">位置 = 角度：高頻看近、低頻看遠</div>
+        <svg viewBox="0 0 240 240" width="360" style="background:var(--paper);border:3px solid var(--line);border-radius:12px;box-shadow:var(--shadow)">
+          <circle cx="120" cy="120" r="92" fill="none" stroke="var(--line-soft)" stroke-width="2" stroke-dasharray="5 6"/>
+          <line x1="20" y1="120" x2="220" y2="120" stroke="var(--line-soft)" stroke-width="1.5"/>
+          <line x1="120" y1="20" x2="120" y2="220" stroke="var(--line-soft)" stroke-width="1.5"/>
+          <g class="rope-vec">
+            <line x1="120" y1="120" x2="120" y2="36" stroke="var(--coral)" stroke-width="5" stroke-linecap="round"/>
+            <circle cx="120" cy="36" r="9" fill="var(--coral)" stroke="var(--line)" stroke-width="2.5"/>
+          </g>
+          <circle cx="120" cy="120" r="6" fill="var(--ink)"/>
+        </svg>
+        <p class="micro" style="max-width:360px;text-align:center">Llama、Mistral、Qwen 全用 RoPE。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 19 FlashAttention -->
+<section data-label="FlashAttention">
+  <div class="slide">
+    <div class="head">
+      <div class="head-l">
+        <div class="eyebrow b">FlashAttention · IO-Aware Attention</div>
+        <h2 class="title b" style="--i:1">FlashAttention — <span class="en">不改計算，只改「搬運」</span></h2>
+      </div>
+      <div class="evo b" style="--i:1"><span class="chip from">← 搭配 <b>RoPE</b> 撐起長文本</span></div>
+    </div>
+    <div class="g2 fill" style="grid-template-columns:1.1fr .9fr;align-items:center">
+      <div class="col" style="gap:22px">
+        <div class="card tilt-l b" style="--i:2;padding:24px 30px">
+          <span class="tag mustard">💡 洞見</span>
+          <p class="intuition" style="font-size:30px">瓶頸不在<strong>計算量</strong>，在<strong class="c-coral">記憶體搬運 (IO)</strong>。<br>標準 attention 要把 n×n 矩陣寫進慢的 HBM，IO 是計算的 12 倍。</p>
+        </div>
+        <div class="flow col b" style="--i:3;gap:10px">
+          <div class="node sage" style="text-align:left;display:flex;justify-content:space-between;align-items:center"><span class="nh" style="font-size:24px">SRAM</span><span class="ns" style="margin:0">~20 MB · 19 TB/s · 超快</span></div>
+          <div class="node" style="text-align:left;display:flex;justify-content:space-between;align-items:center"><span class="nh" style="font-size:24px">HBM</span><span class="ns" style="margin:0">40 GB · ~2 TB/s · 大但慢</span></div>
+        </div>
+        <ul class="blist small b" style="--i:4">
+          <li class="sage"><b>Tiling</b>：把 Q,K,V 切小塊，在 SRAM 算完</li>
+          <li class="mustard"><b>Online softmax</b>：邊算邊累積，<strong>從不寫出完整 n×n 矩陣</strong></li>
+        </ul>
+      </div>
+      <div class="col center" style="gap:18px">
+        <div class="hand" style="font-size:24px;color:var(--ink-soft)">一塊一塊掃過，只在 SRAM 運算</div>
+        <div class="fa-wrap b" style="--i:4">
+          <div class="fa-grid" style="position:relative">
+            <div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div>
+            <div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div>
+            <div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div>
+            <div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div>
+            <div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div>
+            <div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div>
+            <div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div>
+            <div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div><div class="fa-cell"></div>
+            <div class="fa-sweep"></div>
+          </div>
+          <div class="hand" style="text-align:center;font-size:24px;color:var(--ink-faint);margin-top:10px">n×n attention matrix（HBM）</div>
+        </div>
+        <p class="micro" style="max-width:380px;text-align:center"><strong>exact，非近似</strong> · 2–4× 加速 · 記憶體 O(n²)→O(n)。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 20 SECTION D -->
+<section data-label="段落D 聲音與全局">
+  <div class="slide section-slide">
+    <div class="kicker b">Part D</div>
+    <div class="snum b" style="--i:1">D</div>
+    <div class="sname subtitle b" style="--i:2">聲音的世界 + 全局視野</div>
+    <div class="slist b" style="--i:3">
+      <span class="pill on">Whisper — ASR 的業界標準</span>
+      <span class="pill on">Scaling Law — 為什麼變大就變聰明</span>
+    </div>
+  </div>
+</section>
+
+<!-- 21 Whisper -->
+<section data-label="Whisper 弱監督">
+  <div class="slide">
+    <div class="head">
+      <div class="head-l">
+        <div class="eyebrow b">Whisper · Automatic Speech Recognition</div>
+        <h2 class="title b" style="--i:1">Whisper — <span class="en">弱監督的勝利</span></h2>
+      </div>
+      <div class="evo b" style="--i:1"><span class="chip to">→ 接進 <b>GPT-4o 端到端聽說</b></span></div>
+    </div>
+    <div class="g2 fill" style="grid-template-columns:.85fr 1.15fr;align-items:center">
+      <div class="col center b" style="--i:2">
+        <div class="bignum">68<span style="font-size:70px">萬</span></div>
+        <div class="hand" style="font-size:30px;color:var(--ink-soft);margin-top:8px">小時帶字幕音訊</div>
+        <p class="micro" style="max-width:420px;text-align:center;margin-top:18px">不靠精心標註，而是靠海量「大概對」的網路字幕。<strong class="c-coral">量變造成質變。</strong></p>
+      </div>
+      <div class="col" style="gap:20px">
+        <p class="lead small">它的強，不是架構創新，而是<strong>規模 + 弱監督</strong>。架構就是標準的 Encoder–Decoder Transformer：</p>
+        <div class="flow b" style="--i:3;align-items:center;gap:0;flex-wrap:wrap;row-gap:14px">
+          <div class="node blue" style="flex:1;min-width:150px"><span class="nh" style="font-size:24px">30s 音訊</span></div>
+          <div class="arrow"><b>→</b></div>
+          <div class="node" style="flex:1.2;min-width:170px"><span class="nh" style="font-size:24px">Log-Mel 頻譜</span><span class="ns">80 × 3000</span></div>
+          <div class="arrow"><b>→</b></div>
+          <div class="node mustard" style="flex:1.1;min-width:160px"><span class="nh" style="font-size:24px">Encoder</span><span class="ns">self-attention</span></div>
+          <div class="arrow"><b>→</b></div>
+          <div class="node coral" style="flex:1.1;min-width:160px"><span class="nh" style="font-size:24px">Decoder</span><span class="ns">輸出文字 token</span></div>
+        </div>
+        <ul class="blist small b" style="--i:4">
+          <li class="coral">「在足夠大的弱監督資料上，模型學會了<strong>對標籤雜訊的魯棒性</strong>」</li>
+          <li>限制：30 秒切段、不辨情緒與說話者、非串流設計</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 22 Whisper tokens -->
+<section data-label="Whisper 多任務 token">
+  <div class="slide">
+    <div class="head"><div class="head-l">
+      <div class="eyebrow b">Whisper · 神來一筆</div>
+      <h2 class="title b" style="--i:1">一串特殊 token，把多任務統一成一件事</h2>
+    </div></div>
+    <div class="col fill center" style="gap:30px">
+      <div class="row b" style="--i:2;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center">
+        <div class="node solid" style="font-size:24px">&lt;sot&gt;</div>
+        <div class="arrow" style="padding:0 4px"><b>→</b></div>
+        <div class="node blue" style="font-size:24px">&lt;語言&gt;<span class="ns">en / zh / ja</span></div>
+        <div class="arrow" style="padding:0 4px"><b>→</b></div>
+        <div class="node mustard" style="font-size:24px">&lt;任務&gt;<span class="ns">transcribe / translate</span></div>
+        <div class="arrow" style="padding:0 4px"><b>→</b></div>
+        <div class="node sage" style="font-size:24px">&lt;時間戳&gt;<span class="ns">有 / 無</span></div>
+        <div class="arrow" style="padding:0 4px"><b>→</b></div>
+        <div class="node coral" style="font-size:24px">開始生成文字</div>
+      </div>
+      <div class="hand pulse" style="font-size:27px;color:var(--coral);white-space:nowrap">↓ 換不同 token 組合 = 換不同任務</div>
+      <div class="g2 b" style="--i:3;max-width:1500px;width:100%;gap:24px">
+        <div class="card" style="padding:20px 28px"><p class="small"><span class="c-blue">&lt;en&gt;&lt;transcribe&gt;</span> → 英文轉寫</p></div>
+        <div class="card" style="padding:20px 28px"><p class="small"><span class="c-mustard">&lt;ja&gt;&lt;translate&gt;</span> → 日文 → 英文翻譯</p></div>
+        <div class="card" style="padding:20px 28px"><p class="small"><span class="c-sage">不指定語言</span> → 模型先做語言偵測</p></div>
+        <div class="card" style="padding:20px 28px"><p class="small"><span class="c-coral">&lt;timestamps&gt;</span> → 帶時間戳記輸出</p></div>
+      </div>
+      <p class="micro b mt-a" style="--i:4">這跟今天用 ChatGPT 的 <strong>system prompt 是完全相同的思想</strong> —— 用提示控制行為，不用改架構。早在 2022 年就出現了。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 23 Scaling Law -->
+<section data-label="Scaling Law 冪律">
+  <div class="slide">
+    <div class="head">
+      <div class="head-l">
+        <div class="eyebrow b">Scaling Law · Kaplan 2020</div>
+        <h2 class="title b" style="--i:1">Scaling Law — <span class="en">為什麼變大就會變聰明</span></h2>
+      </div>
+      <div class="evo b" style="--i:1"><span class="chip from">← 解釋全場 <b>所有架構的勝負</b></span></div>
+    </div>
+    <div class="g2 fill" style="grid-template-columns:1.05fr .95fr;align-items:center">
+      <div class="col" style="gap:22px">
+        <div class="card tilt-l b" style="--i:2;padding:24px 30px">
+          <span class="tag mustard">💡 發現</span>
+          <p class="intuition" style="font-size:30px">把 <strong>參數 N、資料 D、算力 C</strong> 同時加大，<br>test loss 就沿著一條<strong class="c-mustard">漂亮的冪律</strong>穩定下降。</p>
+        </div>
+        <div class="card b" style="--i:3;padding:22px 30px;text-align:center">
+          <div class="formula" style="font-size:28px">L(N,D) = a·N⁻ᵅ + b·D⁻ᵝ + L∞</div>
+          <p class="micro" style="margin-top:12px">α≈0.076, β≈0.095，C≈6ND —— 跨 6 個數量級都成立。</p>
+        </div>
+        <p class="lead small b" style="--i:4">含義：<strong>不用做架構創新</strong>，三個變數一起加大，loss 就繼續降。這直接點燃了 GPT-3、GPT-4 的軍備競賽。</p>
+      </div>
+      <div class="col center" style="gap:16px">
+        <div class="hand" style="font-size:24px;color:var(--ink-soft)">算力 ↑（log）→ loss ↓</div>
+        <svg viewBox="0 0 380 280" width="430" style="background:var(--paper);border:3px solid var(--line);border-radius:12px;box-shadow:var(--shadow)">
+          <line x1="56" y1="36" x2="56" y2="232" stroke="var(--line)" stroke-width="2.5"/>
+          <line x1="56" y1="232" x2="346" y2="232" stroke="var(--line)" stroke-width="2.5"/>
+          <text x="24" y="46" font-family="Kalam" font-size="24" fill="#6b5d4a">Loss</text>
+          <text x="264" y="260" font-family="Kalam" font-size="24" fill="#6b5d4a">Compute</text>
+          <path d="M70 60 Q120 150 180 188 T340 220" fill="none" stroke="var(--coral)" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="70" cy="60" r="7" fill="var(--coral)"/>
+          <circle cx="180" cy="188" r="7" fill="var(--mustard)"/>
+          <circle cx="340" cy="220" r="7" fill="var(--sage)"/>
+        </svg>
+        <p class="micro" style="max-width:430px;text-align:center">這也是為什麼追 DiT、追 Mamba 時，最在意的是「<strong>scaling 曲線漂不漂亮</strong>」。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 24 Chinchilla -->
+<section data-label="Chinchilla 與 Overtrain">
+  <div class="slide">
+    <div class="head"><div class="head-l">
+      <div class="eyebrow b">Scaling Law · Chinchilla 與 Overtrain</div>
+      <h2 class="title b" style="--i:1">同樣算力，怎麼分配給「模型」和「資料」？</h2>
+    </div></div>
+    <div class="row fill" style="gap:30px;align-items:stretch">
+      <div class="card b" style="--i:2;flex:1;display:flex;flex-direction:column;gap:14px">
+        <div class="hand" style="font-size:28px;color:var(--ink-faint)">Kaplan 路線</div>
+        <span class="subtitle" style="font-size:30px">偏大模型 + 少資料</span>
+        <div class="ddiv"></div>
+        <p class="small"><strong>GPT-3</strong>：175B × 300B token</p>
+        <div class="stat" style="padding:16px 20px;margin-top:auto"><div class="v" style="font-size:44px">1.7</div><div class="k">tokens / param —— 其實<strong>欠訓練</strong></div></div>
+      </div>
+      <div class="card b" style="--i:3;flex:1;display:flex;flex-direction:column;gap:14px;border-color:var(--sage);background:#eef5ef">
+        <div class="hand" style="font-size:28px;color:#5f8463">Chinchilla 最優 ✓</div>
+        <span class="subtitle" style="font-size:30px">模型與資料等比例</span>
+        <div class="ddiv"></div>
+        <p class="small"><strong>Chinchilla</strong>：70B × 1.4T token</p>
+        <div class="stat" style="padding:16px 20px;margin-top:auto;border-color:var(--sage)"><div class="v" style="color:#5f8463;font-size:44px">20</div><div class="k">tokens / param —— 完勝 GPT-3</div></div>
+      </div>
+      <div class="card b" style="--i:4;flex:1;display:flex;flex-direction:column;gap:14px">
+        <div class="hand" style="font-size:28px;color:var(--coral)">Llama 路線（Overtrain）</div>
+        <span class="subtitle" style="font-size:30px">偏小模型 + 海量資料</span>
+        <div class="ddiv"></div>
+        <p class="small"><strong>Llama 3-8B</strong>：8B × 15T token</p>
+        <div class="stat" style="padding:16px 20px;margin-top:auto;border-color:var(--coral)"><div class="v" style="font-size:44px">1875</div><div class="k">tokens / param —— <strong>推理超省</strong></div></div>
+      </div>
+    </div>
+    <p class="micro b mt-a" style="--i:5">工業界為何選 overtrain？小模型多花 10× 訓練成本，但<strong>部署幾個月，推理省下的算力就回本</strong>。另外還有 Inference Scaling（o1 用 CoT 換品質）與 Data Scaling（合成資料）。</p>
+  </div>
+</section>
+
+<!-- 25 EVOLUTION MAP -->
+<section data-label="架構即樂高">
+  <div class="slide">
+    <div class="head"><div class="head-l">
+      <div class="eyebrow b">收尾 · 全局視野</div>
+      <h2 class="title b" style="--i:1">架構即樂高：積木與成品的關係</h2>
+    </div></div>
+    <div class="col fill center" style="gap:24px">
+      <div class="hand b" style="--i:2;font-size:27px;color:var(--ink-soft)">基礎積木</div>
+      <div class="row b" style="--i:2;gap:16px;flex-wrap:wrap;justify-content:center">
+        <span class="pill" style="font-family:var(--serif);font-weight:700;border:2.5px solid var(--coral);color:var(--coral);background:#fbeee9">Diffusion</span>
+        <span class="pill" style="font-family:var(--serif);font-weight:700;border:2.5px solid var(--blue);color:var(--blue);background:#eaf1f7">Transformer</span>
+        <span class="pill" style="font-family:var(--serif);font-weight:700;border:2.5px solid var(--mustard);color:#c98a2e;background:#fbf2df">MoE</span>
+        <span class="pill" style="font-family:var(--serif);font-weight:700;border:2.5px solid var(--sage);color:#5f8463;background:#eef5ef">SSM / Mamba</span>
+        <span class="pill" style="font-family:var(--serif);font-weight:700;border:2.5px solid var(--plum);color:var(--plum);background:#f3edf3">RoPE</span>
+        <span class="pill" style="font-family:var(--serif);font-weight:700;border:2.5px solid var(--ink-soft);color:var(--ink-soft)">FlashAttention</span>
+      </div>
+      <div class="hand pulse" style="font-size:30px;color:var(--coral);white-space:nowrap">↓ 自由組合</div>
+      <div class="row b" style="--i:3;gap:22px;flex-wrap:wrap;justify-content:center;max-width:1560px">
+        <div class="card" style="padding:20px 26px"><div class="subtitle" style="font-size:26px;margin-bottom:4px">DiT</div><p class="micro">= Diffusion + Transformer</p></div>
+        <div class="card" style="padding:20px 26px"><div class="subtitle" style="font-size:26px;margin-bottom:4px">Sora</div><p class="micro">= DiT + 時空 patch</p></div>
+        <div class="card" style="padding:20px 26px"><div class="subtitle" style="font-size:26px;margin-bottom:4px">GPT-4o</div><p class="micro">= Transformer + MoE + 多模態</p></div>
+        <div class="card" style="padding:20px 26px"><div class="subtitle" style="font-size:26px;margin-bottom:4px">Llama 3</div><p class="micro">= Transformer + RoPE + Flash</p></div>
+        <div class="card" style="padding:20px 26px"><div class="subtitle" style="font-size:26px;margin-bottom:4px">Jamba</div><p class="micro">= Mamba + Transformer hybrid</p></div>
+      </div>
+      <p class="lead small b mt-a" style="--i:4;text-align:center">學會<strong>看出一篇論文在拼哪些積木</strong>，比記住每篇論文重要得多。</p>
+    </div>
+  </div>
+</section>
+
+<!-- 26 FIVE FRAMEWORKS -->
+<section data-label="五個思想框架">
+  <div class="slide">
+    <div class="head"><div class="head-l">
+      <div class="eyebrow b">帶走的東西</div>
+      <h2 class="title b" style="--i:1">五個思想框架，比任何單一架構都重要</h2>
+    </div></div>
+    <div class="g2 fill" style="grid-template-columns:1fr 1fr;gap:26px 40px;align-items:center">
+      <div class="card b" style="--i:2;display:flex;gap:22px;align-items:flex-start;padding:26px 30px">
+        <div class="bignum" style="font-size:72px;flex-shrink:0">1</div>
+        <div><div class="subtitle" style="font-size:28px">任何任務都能重寫成「序列預測」</div><p class="micro" style="margin-top:6px">噪聲、物件集合、mask、文字 —— Transformer 是最強的序列引擎。</p></div>
+      </div>
+      <div class="card b" style="--i:3;display:flex;gap:22px;align-items:flex-start;padding:26px 30px">
+        <div class="bignum" style="font-size:72px;flex-shrink:0;color:var(--blue)">2</div>
+        <div><div class="subtitle" style="font-size:28px">Scaling 才是真正的 SOTA</div><p class="micro" style="margin-top:6px">架構創新只領先半年；先看 scaling 曲線漂不漂亮。</p></div>
+      </div>
+      <div class="card b" style="--i:4;display:flex;gap:22px;align-items:flex-start;padding:26px 30px">
+        <div class="bignum" style="font-size:72px;flex-shrink:0;color:var(--mustard)">3</div>
+        <div><div class="subtitle" style="font-size:28px">模組化 = 可組合</div><p class="micro" style="margin-top:6px">Encoder、Decoder、Projector 自由換 —— 現代模型是樂高。</p></div>
+      </div>
+      <div class="card b" style="--i:5;display:flex;gap:22px;align-items:flex-start;padding:26px 30px">
+        <div class="bignum" style="font-size:72px;flex-shrink:0;color:var(--sage)">4</div>
+        <div><div class="subtitle" style="font-size:28px">效率是 must-have，不是 nice-to-have</div><p class="micro" style="margin-top:6px">Flash、MoE、Mamba、量化 —— 最終都要面對「跑不跑得動」。</p></div>
+      </div>
+      <div class="card b" style="--i:6;display:flex;gap:22px;align-items:flex-start;padding:26px 30px;grid-column:1 / -1;max-width:980px;justify-self:center">
+        <div class="bignum" style="font-size:72px;flex-shrink:0;color:var(--plum)">5</div>
+        <div><div class="subtitle" style="font-size:28px">多模態是必然的方向</div><p class="micro" style="margin-top:6px">從 LLaVA → GPT-4o，從文字 → 圖像 → 影片 → 音訊，統一進同一個模型。</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 27 HOMEWORK -->
+<section data-label="作業總覽">
+  <div class="slide">
+    <div class="head"><div class="head-l">
+      <div class="eyebrow b">課後 · 動手做才是自己的</div>
+      <h2 class="title b" style="--i:1">作業總覽 — 把積木親手摸過一遍</h2>
+    </div></div>
+    <div class="row fill" style="gap:30px;align-items:stretch">
+      <div class="card b" style="--i:2;flex:1;display:flex;flex-direction:column;gap:18px">
+        <span class="tag coral">影像</span>
+        <ul class="blist small" style="gap:16px;margin-top:6px">
+          <li class="coral" style="padding-left:38px"><b>Diffusion</b>：用 diffusers 印出 t=0/250/500/750/999 的雜訊圖</li>
+          <li class="coral" style="padding-left:38px"><b>DiT</b>：實作 patchify，(B,C,H,W) → token 序列</li>
+          <li class="coral" style="padding-left:38px"><b>SAM</b>：用點 / 框兩種提示分割同一張圖</li>
+          <li class="coral" style="padding-left:38px"><b>VLM</b>：餵 LLaVA 一張圖表，問三個問題</li>
+        </ul>
+      </div>
+      <div class="card b" style="--i:3;flex:1;display:flex;flex-direction:column;gap:18px">
+        <span class="tag blue">LLM 效率</span>
+        <ul class="blist small" style="gap:16px;margin-top:6px">
+          <li class="blue" style="padding-left:38px"><b>MoE</b>：寫一個 top-2 Router，算參數量與 FLOPs</li>
+          <li class="blue" style="padding-left:38px"><b>Mamba</b>：畫 Transformer vs Mamba 的複雜度對比圖</li>
+          <li class="blue" style="padding-left:38px"><b>RoPE</b>：實作旋轉，驗證內積只跟 |m−n| 有關</li>
+          <li class="blue" style="padding-left:38px"><b>Flash</b>：用 numpy 寫 tiled attention，比對誤差 &lt; 1e-5</li>
+        </ul>
+      </div>
+      <div class="card b" style="--i:4;flex:1;display:flex;flex-direction:column;gap:18px">
+        <span class="tag sage">聲音 + 全局</span>
+        <ul class="blist small" style="gap:16px;margin-top:6px">
+          <li class="sage" style="padding-left:38px"><b>Whisper</b>：跑一段中／英混合音訊，觀察 special token</li>
+          <li class="sage" style="padding-left:38px"><b>Scaling</b>：用 Chinchilla 比例估算你的算力該配多少資料</li>
+        </ul>
+        <div class="card" style="padding:18px 22px;background:var(--paper-2);margin-top:auto">
+          <p class="micro">原則：<strong>建立直覺 → 理解觀念 → 動手實作 → 做出自己的東西。</strong></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 28 CLOSING -->
+<section data-label="結語">
+  <div class="slide cover">
+    <div class="eyebrow b">最後一句話</div>
+    <h2 class="hero b" style="--i:1;font-size:80px;margin-top:24px;line-height:1.12">下次看到新論文，<br>你能說出 <span class="grad">「啊，這就是<br>DiT + MoE + RoPE 的組合」</span></h2>
+    <p class="subhero b" style="--i:2;margin-top:30px">把這些架構當成工具箱裡的工具。你不需要全部精通 —— 認得出它在拼什麼，就夠了。</p>
+    <div class="hand b" style="--i:3;font-size:38px;color:var(--coral);margin-top:40px">接下來，做你想做的東西吧。</div>
+  </div>
+</section>
+
+</deck-stage>
+
+<script type="application/json" id="speaker-notes">[
+"開場。先點題：這 30 分鐘我們不背論文、不教 API，而是建立『架構直覺』。九個核心架構，橫跨影像、語言、語音。一句話定調：學完你能看懂大部分 2024–2026 的 SOTA 摘要，並認出它們在拼哪些積木。｜下一張：先給一張課程地圖，講清楚這趟旅程怎麼走。",
+"課程地圖。四個段落、九個架構，由左到右是一條演進線：影像生成 → 影像理解 → LLM 效率 → 聲音與全局。強調我們的方法論：建立直覺 → 看清資料流 → 認出積木。｜下一張：在進入第一個架構前，先丟出一個會貫穿全場的念頭。",
+"全場最重要的一句話：幾乎所有現代模型都在做同一件事——把任務改寫成『序列預測』。右邊列出每個架構各自把什麼變成了序列。請學弟記住這句，後面每個架構我們都會回到它。｜下一張：進入段落 A，影像生成的革命，從 Diffusion 開始。",
+"段落 A 分隔頁：影像生成。這段講兩個架構：Diffusion 與 DiT→Sora。它們是後面所有圖像／影片生成模型的底層。｜下一張：Diffusion 的直覺——撒鹽與倒帶。",
+"Diffusion 直覺。用『撒鹽倒帶』的比喻：加噪一千次變純雜訊，模型學會反轉。關鍵是每一步只回答一個小問題『比一秒前多了哪些雜訊』，減掉它，圖就乾淨一點。重複幾十次，純雜訊長成新圖。｜下一張：把這個直覺拆成兩個過程，看 U-Net 怎麼運作。",
+"Diffusion 架構。左邊兩條流程：Forward 加噪是用來『出題』（製造訓練資料，可一步跳到任意 t）；Reverse 去噪是模型『解題』。強調 loss 簡單到不可思議——就是 MSE。右邊去噪動畫會從純雜訊淡出成圖，順帶講 U-Net 的 skip connection 為何能保留細節。｜下一張：U-Net 很好，但有個致命弱點，引出 DiT。",
+"DiT 動機。U-Net 在 Diffusion 上表現好，但不太 scale；而 Transformer 已被 GPT、ViT 證明加大就變強。Peebles & Xie 的問題很直接：能不能把去噪器換成 Transformer？答案是可以，而且 scaling 曲線漂亮。｜下一張：同一招怎麼從 2D 圖延伸到 Sora 的 3D 影片。",
+"DiT → Sora 演進。上排是 DiT 處理 2D 圖、下排是 Sora 多加一條時間軸，把影片切成 spacetime patch，用同一個 DiT 去噪。重點句：架構不再卡死輸入大小，所以能生成任意長度、任意解析度。收束成一句『Diffusion 給穩定、Transformer 給 scaling』。｜下一張：進入段落 B，從『生成影像』轉到『理解影像』。",
+"段落 B 分隔頁：影像理解。兩個架構：SAM 與 VLM。一個讓模型『指哪切哪』，一個讓 LLM『長出眼睛』。｜下一張：SAM——可提示分割之王。",
+"SAM。核心直覺：訓一個基底模型，使用者用『提示』（點、框、文字）告訴它切什麼——就像 GPT 用 prompt。左邊架構三塊：重的 Image Encoder 只算一次，輕的 Mask Decoder 每點一下只要 10 毫秒，所以能即時互動。右邊動畫：點一下、mask 即時長出來。別忘了提 SA-1B 的規模。｜下一張：把 SAM 升級到影片，靠的是『記憶』。",
+"SAM 2。多了三個記憶元件：Memory Encoder 壓縮過去幀、Memory Bank 存最近 N 幀、Memory Attention 讓當前幀看過去——而且每幀結果又存回去，形成迴圈。兩個亮點：遮擋也能找回（跨過遮擋幀 attend 到消失前的特徵）、encoder 換成 Hiera 更快更小。｜下一張：換個方向，讓 LLM 長出眼睛——VLM。",
+"VLM 核心問題。LLM 只懂文字 token，視覺編碼器吐的是 image embedding，這是兩個不同空間的向量，怎麼接？把問題講清楚就好，先不給答案，製造一點懸念。｜下一張：三種把眼睛接到大腦的做法。",
+"VLM 三種接法。① MLP 投影（LLaVA）：簡單好訓，但視覺 token 多、吃 context。② Cross-Attn Resampler（Qwen-VL）：用 256 個 query 壓縮，token 數可控但難訓。③ 原生統一（GPT-4o）：從 pretrain 就混在一起，真正端到端但計算量極大。用圖書館筆記格的比喻幫助記憶。｜下一張：進入段落 C，LLM 的效率革命，先講 MoE。",
+"段落 C 分隔頁：LLM 效率。三個主題：MoE、Mamba、RoPE 與 FlashAttention。這段都在回答同一件事——怎麼讓模型又大又跑得動。｜下一張：MoE，只叫相關的專家上工。",
+"MoE 路由。直覺：與其讓全部腦細胞工作，不如只叫相關專家上工。流程：token → Router（linear+softmax）→ 選 top-2 專家 → 加權求和。右邊動畫：8 個專家只點亮 2 個。關鍵數字：總參數 47B 給知識容量，但每 token 只活化 13B，所以推理快。｜下一張：稀疏雖好，但帶來三個新麻煩。",
+"MoE 代價。三個麻煩：① 負載均衡——router 偏心會 expert collapse，用 auxiliary loss 解決；② 記憶體——8 個專家都得進 VRAM，約 94GB，靠量化壓到 24GB；③ 通訊——all-to-all 很貴，用 Expert Parallelism。收尾：工業界還是愛它，因為能繞過 Chinchilla 瓶頸塞更多知識。｜下一張：換個角度挑戰 Transformer 本身——Mamba。",
+"Mamba 痛點。self-attention 是 O(n²)，序列翻倍成本翻四倍、KV cache 吃光顯存。能不能 O(n) 又記得住長期依賴？答案來自控制理論的 SSM：它本質是個 RNN，但結構化後可等效成 convolution——所以訓練時像 CNN（平行）、推理時像 RNN（線性）。｜下一張：Mamba 真正的突破——Selective Scan。",
+"Mamba Selective Scan。原始 SSM 的 A,B,C 固定、記性平均；Mamba 讓 B、C、Δ 依賴輸入，所以能選擇性地記與忘：關鍵字強力寫入、填充詞略過、該翻頁就 reset。用聽演講的比喻。右邊 state bars 隨 token 起伏。代價講清楚：固定 state 是有損壓縮，精確檢索弱於 Attention，所以趨勢是 Hybrid（Jamba）。｜下一張：撐起長文本的兩大支柱之一——RoPE。",
+"RoPE。洞見：不要編碼絕對位置，而是讓 attention 內積自然反映相對距離。做法是把向量切 2 維一組、依位置旋轉 m·θ，內積後只依賴 (n−m)，而且零額外參數。右邊旋轉動畫：位置就是角度，高頻看近、低頻看遠。外推靠加大 base frequency（NTK/YaRN）。｜下一張：另一根支柱，解決『算得動』的 FlashAttention。",
+"FlashAttention。關鍵洞見：瓶頸不在計算量，在記憶體搬運。標準 attention 把 n×n 矩陣寫進慢的 HBM，IO 是計算的 12 倍。解法是 Tiling + Online softmax：把 Q,K,V 切小塊在快的 SRAM 算完，從不寫出完整矩陣。右邊動畫是一塊塊掃過。強調結果是 exact 非近似，記憶體從 O(n²) 降到 O(n)。｜下一張：進入最後一段 D，聲音與全局視野，先講 Whisper。",
+"段落 D 分隔頁：聲音 + 全局。兩個主題：Whisper（語音）與 Scaling Law（解釋全場勝負的元規律）。｜下一張：Whisper——弱監督的勝利。",
+"Whisper。它的強不是架構創新，而是 68 萬小時弱監督資料——靠海量『大概對』的網路字幕，量變造成質變。架構就是標準 Encoder–Decoder Transformer。引用那句信條：足夠大的弱監督資料讓模型學會對標籤雜訊的魯棒性。別忘了提限制：30 秒切段、不辨情緒、非串流。｜下一張：Whisper 最優雅的設計——用特殊 token 統一多任務。",
+"Whisper 多任務 token。decoder 開頭是一串特殊 token：語言 → 任務 → 時間戳，換組合就換任務（轉寫／翻譯／語言偵測／時間戳）。點睛：這跟今天用 ChatGPT 的 system prompt 是完全相同的思想，而且早在 2022 年就出現了。｜下一張：最後一個、也是統攝全場的概念——Scaling Law。",
+"Scaling Law 冪律。Kaplan 2020 發現：參數 N、資料 D、算力 C 一起加大，loss 沿冪律穩定下降，跨 6 個數量級成立。含義震撼：不用架構創新，三個變數加大就繼續降——這點燃了 GPT 軍備競賽。連回前面：所以追 DiT、追 Mamba 時最在意的是 scaling 曲線漂不漂亮。｜下一張：Chinchilla 的修正與工業界的 overtrain 取捨。",
+"Chinchilla 與 Overtrain。同樣算力怎麼分給模型和資料？Kaplan 路線偏大模型（GPT-3 其實欠訓練，1.7 tokens/param）；Chinchilla 最優是等比例約 20；Llama 走 overtrain（8B 配 15T，1875）。為什麼？小模型多花訓練成本，但部署幾個月推理就回本。補一句還有 Inference Scaling 與 Data Scaling。｜下一張：開始收尾——把九個架構串成一張樂高關係圖。",
+"架構即樂高。上排是基礎積木（Diffusion、Transformer、MoE、SSM、RoPE、Flash），下排是成品：DiT = Diffusion+Transformer、Sora = DiT+時空 patch、GPT-4o = Transformer+MoE+多模態、Llama 3 = Transformer+RoPE+Flash、Jamba = Mamba+Transformer。核心訊息：學會看出論文在拼哪些積木，比記住每篇論文重要。｜下一張：把整堂課濃縮成五個帶得走的思想框架。",
+"五個思想框架。① 任何任務都能寫成序列預測；② Scaling 才是真 SOTA；③ 模組化即可組合；④ 效率是 must-have；⑤ 多模態是必然方向。這五點是這堂課真正想留給學弟的，比任何單一架構都重要。可以逐條停頓、邀請提問。｜下一張：課後作業總覽。",
+"作業總覽。九題分三組：影像（Diffusion/DiT/SAM/VLM）、LLM 效率（MoE/Mamba/RoPE/Flash）、聲音與全局（Whisper/Scaling）。強調原則：建立直覺 → 理解觀念 → 動手實作 → 做出自己的東西。鼓勵至少挑兩三題親手摸過。｜下一張：結語，給他們一個出發的方向。",
+"結語。回扣全場：下次看到新論文，你能說出『啊，這就是 DiT + MoE + RoPE 的組合』，那就夠了。把架構當工具箱，不必全部精通，認得出在拼什麼就好。最後一句留白給他們：接下來，做你想做的東西吧。謝謝，開放 Q&A。"
+]</script>
+<script src="deck-stage.js"></script>
+
+<template id="__bundler_thumbnail">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#f4ead5"/><g transform="translate(50 50)"><circle r="26" fill="none" stroke="#e07a5f" stroke-width="4"/><text x="0" y="11" font-family="Georgia,serif" font-size="30" font-weight="900" fill="#3a342a" text-anchor="middle">AI</text></g></svg>
+</template>
+
+</body>
+</html>

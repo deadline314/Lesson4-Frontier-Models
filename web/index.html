@@ -1,2481 +1,1168 @@
 <!DOCTYPE html>
-<html lang="zh-TW">
+<html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>現代 AI 模型架構導讀</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;600;700&family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Noto+Serif+TC:wght@400;500;600;700&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Fraunces:opsz,wght@9..144,400;9..144,700;9..144,900&family=Kalam:wght@400;700&family=Noto+Serif+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}]})"></script>
 <style>
-  :root {
-    --bg: #f4ead5;
-    --bg-deep: #ebdbb8;
-    --paper: #fbf6e9;
-    --ink: #3a342a;
-    --ink-soft: #6b5d4a;
-    --accent-coral: #e07a5f;
-    --accent-mustard: #e3a857;
-    --accent-sage: #81a684;
-    --accent-blue: #6a8caf;
-    --accent-pink: #d4a5a5;
-    --accent-plum: #8a6a8a;
-    --line: #4a3f30;
-    --grid: rgba(74, 63, 48, 0.08);
-    --shadow: 6px 6px 0 rgba(58, 52, 42, 0.12);
-    --shadow-deep: 8px 8px 0 rgba(58, 52, 42, 0.18);
-  }
-
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-
-  html { scroll-behavior: smooth; }
-
-  body {
-    font-family: 'Noto Serif TC', 'Fraunces', serif;
-    background: var(--bg);
-    color: var(--ink);
-    line-height: 1.7;
-    overflow-x: hidden;
-    background-image:
-      radial-gradient(circle at 20% 30%, rgba(224, 122, 95, 0.04) 0%, transparent 40%),
-      radial-gradient(circle at 80% 70%, rgba(129, 166, 132, 0.05) 0%, transparent 40%),
-      radial-gradient(circle at 50% 50%, rgba(227, 168, 87, 0.03) 0%, transparent 50%);
-  }
-
-  /* Grain texture overlay */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 1;
-    opacity: 0.5;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' /%3E%3CfeColorMatrix values='0 0 0 0 0.2 0 0 0 0 0.18 0 0 0 0 0.15 0 0 0 0.08 0' /%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' /%3E%3C/svg%3E");
-  }
-
-  /* HEADER */
-  header {
-    position: relative;
-    padding: 6rem 6vw 5rem;
-    overflow: hidden;
-    border-bottom: 3px solid var(--line);
-    background:
-      linear-gradient(180deg, transparent 0%, rgba(235, 219, 184, 0.4) 100%);
-  }
-
-  header::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background-image:
-      linear-gradient(var(--grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-    background-size: 30px 30px;
-    z-index: 0;
-  }
-
-  .header-inner {
-    position: relative;
-    z-index: 2;
-    max-width: 1100px;
-    margin: 0 auto;
-  }
-
-  .eyebrow {
-    font-family: 'Caveat', cursive;
-    font-size: 1.6rem;
-    color: var(--accent-coral);
-    margin-bottom: 0.5rem;
-    transform: rotate(-2deg);
-    display: inline-block;
-  }
-
-  h1 {
-    font-family: 'Fraunces', 'Noto Serif TC', serif;
-    font-size: clamp(2.5rem, 6vw, 4.8rem);
-    font-weight: 600;
-    line-height: 1.05;
-    letter-spacing: -0.02em;
-    margin-bottom: 1.5rem;
-    color: var(--ink);
-  }
-
-  h1 .underlined {
-    position: relative;
-    display: inline-block;
-  }
-
-  h1 .underlined::after {
-    content: '';
-    position: absolute;
-    bottom: -8px;
-    left: 0;
-    width: 100%;
-    height: 12px;
-    background: var(--accent-mustard);
-    z-index: -1;
-    opacity: 0.6;
-    border-radius: 50%;
-    transform: rotate(-1deg);
-  }
-
-  .subtitle {
-    font-family: 'Caveat', cursive;
-    font-size: 1.6rem;
-    color: var(--ink-soft);
-    margin-bottom: 2rem;
-    max-width: 800px;
-  }
-
-  .meta-row {
-    display: flex;
-    gap: 2rem;
-    flex-wrap: wrap;
-    margin-top: 2rem;
-    font-size: 0.95rem;
-  }
-
-  .meta-item {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 1rem;
-    background: var(--paper);
-    border: 2px solid var(--line);
-    box-shadow: var(--shadow);
-    transition: transform 0.2s ease;
-  }
-
-  .meta-item:hover { transform: translate(-2px, -2px); box-shadow: 8px 8px 0 rgba(58, 52, 42, 0.18); }
-
-  /* DECORATIVE FLOATING ELEMENTS */
-  .float-deco {
-    position: absolute;
-    font-family: 'Caveat', cursive;
-    color: var(--ink-soft);
-    opacity: 0.6;
-    pointer-events: none;
-  }
-
-  .float-1 { top: 8%; right: 8%; transform: rotate(8deg); font-size: 1.3rem; }
-  .float-2 { bottom: 15%; right: 5%; transform: rotate(-5deg); font-size: 1.1rem; }
-
-  /* NAVIGATION / TOC */
-  nav.toc {
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    background: var(--bg);
-    border-bottom: 2px solid var(--line);
-    padding: 1rem 6vw;
-    backdrop-filter: blur(8px);
-  }
-
-  .toc-inner {
-    display: flex;
-    gap: 1.5rem;
-    max-width: 1300px;
-    margin: 0 auto;
-    overflow-x: auto;
-    align-items: center;
-    flex-wrap: wrap;
-  }
-
-  .toc-label {
-    font-family: 'Caveat', cursive;
-    font-size: 1.2rem;
-    color: var(--accent-coral);
-    margin-right: 0.5rem;
-    white-space: nowrap;
-  }
-
-  .toc a {
-    color: var(--ink);
-    text-decoration: none;
-    font-size: 0.92rem;
-    padding: 0.3rem 0.7rem;
-    border: 1.5px solid transparent;
-    transition: all 0.2s ease;
-    white-space: nowrap;
-  }
-
-  .toc a:hover {
-    border-color: var(--line);
-    background: var(--paper);
-    transform: translate(-1px, -1px);
-    box-shadow: 2px 2px 0 var(--ink);
-  }
-
-  /* MAIN CONTAINER */
-  main {
-    max-width: 1300px;
-    margin: 0 auto;
-    padding: 4rem 6vw;
-    position: relative;
-    z-index: 2;
-  }
-
-  /* SECTION */
-  section.lesson {
-    margin-bottom: 6rem;
-    position: relative;
-  }
-
-  .lesson-header {
-    margin-bottom: 3rem;
-    border-bottom: 3px dashed var(--line);
-    padding-bottom: 2rem;
-  }
-
-  .lesson-num {
-    font-family: 'Caveat', cursive;
-    font-size: 1.4rem;
-    color: var(--accent-coral);
-    transform: rotate(-2deg);
-    display: inline-block;
-    margin-bottom: 0.3rem;
-  }
-
-  h2 {
-    font-family: 'Fraunces', 'Noto Serif TC', serif;
-    font-size: clamp(1.8rem, 3.5vw, 2.6rem);
-    font-weight: 600;
-    margin-bottom: 0.5rem;
-    line-height: 1.2;
-  }
-
-  h3 {
-    font-family: 'Fraunces', 'Noto Serif TC', serif;
-    font-size: clamp(1.3rem, 2.5vw, 1.7rem);
-    font-weight: 500;
-    margin: 2.5rem 0 1rem;
-    color: var(--ink);
-  }
-
-  h3 .accent-mark {
-    font-family: 'Caveat', cursive;
-    color: var(--accent-coral);
-    margin-right: 0.5rem;
-  }
-
-  h4 {
-    font-family: 'Fraunces', serif;
-    font-size: 1.15rem;
-    font-weight: 500;
-    margin: 1.5rem 0 0.5rem;
-    color: var(--ink-soft);
-  }
-
-  p {
-    margin-bottom: 1rem;
-    font-size: 1.02rem;
-  }
-
-  /* CARDS */
-  .card {
-    background: var(--paper);
-    border: 2.5px solid var(--line);
-    box-shadow: var(--shadow);
-    padding: 2rem;
-    margin: 2rem 0;
-    position: relative;
-    transition: all 0.3s ease;
-  }
-
-  .card.tilted-l { transform: rotate(-0.4deg); }
-  .card.tilted-r { transform: rotate(0.4deg); }
-
-  .card:hover {
-    transform: translate(-3px, -3px) rotate(0deg);
-    box-shadow: var(--shadow-deep);
-  }
-
-  .card-tag {
-    position: absolute;
-    top: -15px;
-    left: 25px;
-    background: var(--accent-mustard);
-    color: var(--ink);
-    padding: 0.25rem 0.9rem;
-    font-family: 'Caveat', cursive;
-    font-size: 1.2rem;
-    border: 2px solid var(--line);
-    transform: rotate(-2deg);
-  }
-
-  .card-tag.coral { background: var(--accent-coral); color: white; }
-  .card-tag.sage { background: var(--accent-sage); color: white; }
-  .card-tag.blue { background: var(--accent-blue); color: white; }
-  .card-tag.plum { background: var(--accent-plum); color: white; }
-
-  /* INTERACTIVE TERM with hover tooltip */
-  .term {
-    position: relative;
-    border-bottom: 2px dotted var(--accent-coral);
-    cursor: help;
-    padding: 0 1px;
-    transition: background 0.2s;
-  }
-
-  .term:hover { background: rgba(227, 168, 87, 0.25); }
-
-  .term .tooltip {
-    position: absolute;
-    bottom: calc(100% + 12px);
-    left: 50%;
-    transform: translateX(-50%) translateY(6px);
-    background: var(--ink);
-    color: var(--paper);
-    padding: 0.85rem 1.1rem;
-    font-size: 0.9rem;
-    line-height: 1.5;
-    width: max-content;
-    max-width: 300px;
-    opacity: 0;
-    pointer-events: none;
-    transition: all 0.25s ease;
-    z-index: 50;
-    font-family: 'Noto Serif TC', serif;
-    border: 2px solid var(--line);
-    box-shadow: 4px 4px 0 var(--accent-mustard);
-  }
-
-  .term .tooltip::after {
-    content: '';
-    position: absolute;
-    top: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    border: 8px solid transparent;
-    border-top-color: var(--ink);
-  }
-
-  .term:hover .tooltip {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
-
-  /* INTRO BLOCK */
-  .intro {
-    background: var(--paper);
-    border: 2.5px solid var(--line);
-    border-radius: 0;
-    padding: 2.5rem;
-    margin-bottom: 3rem;
-    box-shadow: var(--shadow-deep);
-    position: relative;
-  }
-
-  .intro::before {
-    content: '';
-    position: absolute;
-    top: -8px;
-    left: -8px;
-    right: -8px;
-    bottom: -8px;
-    border: 2px solid var(--accent-coral);
-    z-index: -1;
-    pointer-events: none;
-  }
-
-  /* MAP / OVERVIEW */
-  .map-container {
-    margin: 3rem 0;
-    background: var(--paper);
-    border: 2.5px solid var(--line);
-    padding: 2rem;
-    box-shadow: var(--shadow);
-  }
-
-  .map-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 1rem;
-    margin-top: 1.5rem;
-  }
-
-  .map-item {
-    border: 2px solid var(--line);
-    padding: 1rem 1.2rem;
-    background: var(--bg);
-    cursor: pointer;
-    transition: all 0.25s ease;
-    position: relative;
-  }
-
-  .map-item:hover {
-    transform: translate(-2px, -2px);
-    box-shadow: 4px 4px 0 var(--accent-coral);
-    background: var(--paper);
-  }
-
-  .map-item .num {
-    font-family: 'Caveat', cursive;
-    color: var(--accent-coral);
-    font-size: 1.2rem;
-    font-weight: 700;
-  }
-
-  .map-item .title {
-    font-weight: 600;
-    margin: 0.3rem 0;
-  }
-
-  .map-item .topics {
-    font-size: 0.85rem;
-    color: var(--ink-soft);
-    line-height: 1.5;
-  }
-
-  /* DIAGRAMS - SVG container */
-  .diagram {
-    margin: 2rem 0;
-    background: var(--paper);
-    border: 2.5px solid var(--line);
-    padding: 1.5rem;
-    box-shadow: var(--shadow);
-    overflow-x: auto;
-  }
-
-  .diagram-title {
-    font-family: 'Caveat', cursive;
-    font-size: 1.3rem;
-    color: var(--ink-soft);
-    margin-bottom: 1rem;
-    text-align: center;
-  }
-
-  /* INTERACTIVE LABS */
-  .lab {
-    background: linear-gradient(135deg, #fdf3e2 0%, #f9e9cc 100%);
-    border: 2.5px solid var(--line);
-    padding: 2rem;
-    margin: 2rem 0;
-    box-shadow: var(--shadow-deep);
-    position: relative;
-  }
-
-  .lab::before {
-    content: '⚗ 動手玩';
-    position: absolute;
-    top: -16px;
-    right: 20px;
-    background: var(--accent-coral);
-    color: white;
-    padding: 0.3rem 1rem;
-    font-family: 'Caveat', cursive;
-    font-size: 1.2rem;
-    border: 2px solid var(--line);
-    transform: rotate(2deg);
-  }
-
-  .lab h4 { color: var(--accent-coral); margin-top: 0; }
-
-  /* BUTTONS */
-  .btn {
-    background: var(--paper);
-    border: 2.5px solid var(--line);
-    padding: 0.6rem 1.3rem;
-    font-family: 'Noto Serif TC', serif;
-    font-size: 0.95rem;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    box-shadow: 3px 3px 0 var(--ink);
-    color: var(--ink);
-  }
-
-  .btn:hover {
-    transform: translate(-2px, -2px);
-    box-shadow: 5px 5px 0 var(--ink);
-  }
-
-  .btn:active { transform: translate(0, 0); box-shadow: 1px 1px 0 var(--ink); }
-  .btn.primary { background: var(--accent-coral); color: white; }
-  .btn.sage { background: var(--accent-sage); color: white; }
-  .btn.mustard { background: var(--accent-mustard); }
-
-  /* SLIDER */
-  .slider-row {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    margin: 1rem 0;
-  }
-
-  .slider-label {
-    font-family: 'Caveat', cursive;
-    font-size: 1.1rem;
-    min-width: 100px;
-    color: var(--ink-soft);
-  }
-
-  input[type="range"] {
-    flex: 1;
-    accent-color: var(--accent-coral);
-    -webkit-appearance: none;
-    height: 8px;
-    background: var(--bg-deep);
-    border-radius: 0;
-    border: 2px solid var(--line);
-    outline: none;
-  }
-
-  input[type="range"]::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    width: 22px;
-    height: 22px;
-    background: var(--accent-coral);
-    border: 2px solid var(--line);
-    cursor: pointer;
-    box-shadow: 2px 2px 0 var(--ink);
-  }
-
-  .slider-value {
-    font-family: 'Fraunces', serif;
-    font-weight: 600;
-    min-width: 50px;
-    text-align: right;
-    color: var(--accent-coral);
-  }
-
-  /* TABLES */
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    margin: 1.5rem 0;
-    background: var(--paper);
-    border: 2.5px solid var(--line);
-    box-shadow: var(--shadow);
-  }
-
-  th, td {
-    padding: 0.85rem 1rem;
-    text-align: left;
-    border-bottom: 1.5px solid var(--line);
-  }
-
-  th {
-    background: var(--bg-deep);
-    font-family: 'Fraunces', serif;
-    font-weight: 600;
-  }
-
-  tr:last-child td { border-bottom: none; }
-  tr:hover { background: rgba(227, 168, 87, 0.1); }
-
-  /* CODE blocks */
-  pre, code.block {
-    font-family: 'Courier New', monospace;
-    background: var(--ink);
-    color: var(--paper);
-    padding: 1.3rem;
-    overflow-x: auto;
-    border: 2px solid var(--line);
-    box-shadow: var(--shadow);
-    margin: 1.5rem 0;
-    font-size: 0.92rem;
-    line-height: 1.5;
-  }
-
-  code.inline {
-    font-family: 'Courier New', monospace;
-    background: var(--bg-deep);
-    padding: 0.15rem 0.4rem;
-    border: 1px solid var(--line);
-    font-size: 0.92em;
-  }
-
-  /* MATH */
-  .math {
-    display: block;
-    margin: 1.2rem auto;
-    text-align: center;
-    font-family: 'Fraunces', serif;
-    font-style: italic;
-    font-size: 1.1rem;
-    padding: 1rem;
-    background: rgba(227, 168, 87, 0.1);
-    border-left: 4px solid var(--accent-mustard);
-  }
-
-  /* QUOTE / blockquote */
-  blockquote {
-    border-left: 5px solid var(--accent-coral);
-    padding: 1rem 1.5rem;
-    margin: 1.5rem 0;
-    font-family: 'Caveat', cursive;
-    font-size: 1.4rem;
-    color: var(--ink-soft);
-    background: rgba(224, 122, 95, 0.05);
-    line-height: 1.5;
-  }
-
-  /* LIST */
-  ul, ol { margin-left: 1.5rem; margin-bottom: 1rem; }
-  li { margin-bottom: 0.4rem; }
-
-  /* HOMEWORK card */
-  .homework {
-    background: linear-gradient(135deg, #fbeede 0%, #f5e0c4 100%);
-    border: 2.5px solid var(--line);
-    padding: 2rem;
-    margin: 2rem 0;
-    box-shadow: var(--shadow-deep);
-    position: relative;
-  }
-
-  .homework::before {
-    content: '📝 作業';
-    position: absolute;
-    top: -16px;
-    left: 20px;
-    background: var(--accent-sage);
-    color: white;
-    padding: 0.3rem 1rem;
-    font-family: 'Caveat', cursive;
-    font-size: 1.2rem;
-    border: 2px solid var(--line);
-    transform: rotate(-2deg);
-  }
-
-  .homework h4 { margin-top: 0.5rem; color: var(--accent-sage); }
-
-  /* Hero illustration */
-  .hero-illustration {
-    margin: 2rem 0 3rem;
-    display: flex;
-    justify-content: center;
-    overflow: hidden;
-  }
-
-  /* Footer */
-  footer {
-    background: var(--ink);
-    color: var(--paper);
-    padding: 4rem 6vw;
-    margin-top: 4rem;
-    border-top: 3px solid var(--line);
-    text-align: center;
-    font-family: 'Caveat', cursive;
-    font-size: 1.4rem;
-    line-height: 1.5;
-  }
-
-  footer .small {
-    font-family: 'Noto Serif TC', serif;
-    font-size: 0.9rem;
-    color: rgba(251, 246, 233, 0.6);
-    margin-top: 1rem;
-  }
-
-  /* HIDDEN UTILITY */
-  .show-on-active { display: none; }
-  .active .show-on-active { display: block; }
-
-  /* SVG hand-drawn helpers */
-  svg .stroke { stroke: var(--line); stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-  svg .fill-paper { fill: var(--paper); }
-  svg .fill-coral { fill: var(--accent-coral); }
-  svg .fill-mustard { fill: var(--accent-mustard); }
-  svg .fill-sage { fill: var(--accent-sage); }
-  svg .fill-blue { fill: var(--accent-blue); }
-  svg .fill-pink { fill: var(--accent-pink); }
-  svg .fill-plum { fill: var(--accent-plum); }
-  svg .label { font-family: 'Caveat', cursive; font-size: 16px; fill: var(--ink); }
-  svg .label-small { font-family: 'Caveat', cursive; font-size: 13px; fill: var(--ink-soft); }
-  svg .label-mono { font-family: 'Courier New', monospace; font-size: 11px; fill: var(--ink); }
-
-  .interactive-hint {
-    font-family: 'Caveat', cursive;
-    color: var(--accent-coral);
-    font-size: 1.1rem;
-    text-align: center;
-    margin: 0.5rem 0;
-  }
-
-  /* Two-column layout */
-  .two-col {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 2rem;
-    margin: 2rem 0;
-  }
-
-  @media (max-width: 768px) {
-    .two-col { grid-template-columns: 1fr; }
-    main { padding: 2rem 5vw; }
-    header { padding: 4rem 5vw 3rem; }
-    .toc-inner { gap: 0.5rem; }
-    nav.toc { padding: 0.7rem 5vw; }
-  }
-
-  /* Token visualizer styling */
-  .token-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-    margin: 1rem 0;
-    align-items: center;
-  }
-
-  .token {
-    padding: 0.4rem 0.7rem;
-    background: var(--paper);
-    border: 2px solid var(--line);
-    font-family: 'Courier New', monospace;
-    font-size: 0.85rem;
-    transition: all 0.2s ease;
-    cursor: pointer;
-  }
-
-  .token.expert-1 { background: var(--accent-coral); color: white; }
-  .token.expert-2 { background: var(--accent-sage); color: white; }
-  .token.expert-3 { background: var(--accent-blue); color: white; }
-  .token.expert-4 { background: var(--accent-mustard); }
-  .token.expert-5 { background: var(--accent-plum); color: white; }
-  .token.expert-6 { background: var(--accent-pink); }
-  .token.special { background: var(--ink); color: var(--paper); }
-
-  /* SAM canvas */
-  .canvas-wrap {
-    position: relative;
-    display: inline-block;
-    cursor: crosshair;
-    margin: 1rem 0;
-  }
-
-  /* Concept hightlight */
-  .highlight-box {
-    background: rgba(227, 168, 87, 0.15);
-    border: 2px dashed var(--accent-mustard);
-    padding: 1rem 1.3rem;
-    margin: 1.5rem 0;
-    position: relative;
-  }
-
-  .highlight-box .icon {
-    font-family: 'Caveat', cursive;
-    color: var(--accent-coral);
-    font-size: 1.3rem;
-    font-weight: 700;
-  }
-
-  /* Comparison columns */
-  .vs {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    gap: 1rem;
-    margin: 2rem 0;
-    align-items: stretch;
-  }
-
-  .vs-card {
-    background: var(--paper);
-    border: 2.5px solid var(--line);
-    padding: 1.5rem;
-    box-shadow: var(--shadow);
-  }
-
-  .vs-divider {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: 'Caveat', cursive;
-    font-size: 2rem;
-    color: var(--accent-coral);
-  }
-
-  /* Layered button group */
-  .btn-group {
-    display: flex;
-    gap: 0.5rem;
-    flex-wrap: wrap;
-    margin: 1rem 0;
-  }
-
-  .btn-group button {
-    padding: 0.5rem 1rem;
-    border: 2px solid var(--line);
-    background: var(--paper);
-    cursor: pointer;
-    font-family: 'Noto Serif TC', serif;
-    font-size: 0.9rem;
-    transition: all 0.2s;
-  }
-
-  .btn-group button.active {
-    background: var(--accent-coral);
-    color: white;
-  }
-
-  .btn-group button:hover { transform: translate(-1px, -1px); box-shadow: 2px 2px 0 var(--ink); }
-
-  /* Diffusion canvas */
-  #diffusion-canvas {
-    border: 2px solid var(--line);
-    background: var(--paper);
-    image-rendering: pixelated;
-    cursor: pointer;
-  }
-
-  /* Wiggle text */
-  @keyframes wiggle {
-    0%, 100% { transform: rotate(-1deg); }
-    50% { transform: rotate(1deg); }
-  }
-  .wiggle { animation: wiggle 3s ease-in-out infinite; display: inline-block; }
-
-  /* Badge */
-  .badge {
-    display: inline-block;
-    padding: 0.15rem 0.6rem;
-    font-family: 'Caveat', cursive;
-    font-size: 1rem;
-    background: var(--accent-mustard);
-    border: 1.5px solid var(--line);
-    margin: 0 0.2rem;
-    transform: rotate(-1deg);
-  }
-
-  /* Scaling law chart */
-  .chart-canvas {
-    width: 100%;
-    height: 300px;
-    border: 2px solid var(--line);
-    background: var(--paper);
-  }
-
-  /* TLDR boxes */
-  .tldr {
-    background: var(--ink);
-    color: var(--paper);
-    padding: 1.5rem 1.8rem;
-    margin: 1.5rem 0;
-    border: 2.5px solid var(--line);
-    position: relative;
-    box-shadow: var(--shadow-deep);
-  }
-
-  .tldr::before {
-    content: 'TL;DR';
-    position: absolute;
-    top: -14px;
-    left: 20px;
-    background: var(--accent-coral);
-    color: white;
-    padding: 0.2rem 0.8rem;
-    font-family: 'Caveat', cursive;
-    font-size: 1.1rem;
-    border: 2px solid var(--paper);
-    letter-spacing: 0.05em;
-  }
-
-  /* Doodle arrow */
-  .arrow {
-    font-family: 'Caveat', cursive;
-    font-size: 1.5rem;
-    color: var(--accent-coral);
-  }
-
-  details {
-    margin: 1rem 0;
-    border: 2px solid var(--line);
-    background: var(--paper);
-    padding: 0.5rem 1rem;
-  }
-
-  details summary {
-    cursor: pointer;
-    font-family: 'Caveat', cursive;
-    font-size: 1.2rem;
-    padding: 0.5rem 0;
-    color: var(--accent-coral);
-    list-style: none;
-  }
-
-  details summary::before {
-    content: '▸ ';
-    transition: transform 0.2s;
-    display: inline-block;
-  }
-
-  details[open] summary::before {
-    transform: rotate(90deg);
-  }
+:root{--bg:#f4ead5;--bg-deep:#ebdbb8;--paper:#fbf6e9;--ink:#3a342a;--ink-soft:#6b5d4a;--accent-coral:#e07a5f;--accent-mustard:#e3a857;--accent-sage:#81a684;--accent-blue:#6a8caf;--accent-pink:#d4a5a5;--accent-plum:#8a6a8a;--line:#4a3f30;--grid:rgba(74,63,48,0.08);--shadow:6px 6px 0 rgba(58,52,42,0.12);--shadow-deep:8px 8px 0 rgba(58,52,42,0.18);--radius:4px}
+[data-theme="dark"]{--bg:#1a1a2e;--bg-deep:#16213e;--paper:#0f3460;--ink:#e0e0e0;--ink-soft:#a0a0b0;--accent-coral:#e07a5f;--accent-mustard:#e3a857;--accent-sage:#81a684;--accent-blue:#6a8caf;--accent-pink:#d4a5a5;--accent-plum:#8a6a8a;--line:#4a5568;--grid:rgba(200,200,200,0.05);--shadow:6px 6px 0 rgba(0,0,0,0.3);--shadow-deep:8px 8px 0 rgba(0,0,0,0.4)}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Noto Serif TC",serif;background:var(--bg);color:var(--ink);line-height:1.8;font-size:16px;overflow:hidden;height:100vh}
+body::before{content:"";position:fixed;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23g)' opacity='0.04'/%3E%3C/svg%3E");pointer-events:none;z-index:9999;opacity:0.5}
+.container{max-width:900px;margin:0 auto;padding:0 1.5rem}
+h1,h2,h3,h4{font-family:"Fraunces",serif;line-height:1.3}
+h1{font-size:2.5rem;font-weight:900}h2{font-size:1.8rem;font-weight:700;margin-bottom:1rem;border-bottom:2px dashed var(--line);padding-bottom:0.5rem}
+h3{font-size:1.4rem;font-weight:700;margin:1.5rem 0 0.75rem}h4{font-size:1.1rem;font-weight:700;margin:1rem 0 0.5rem}
+p{margin-bottom:1rem}a{color:var(--accent-coral);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}a:hover{color:var(--accent-mustard)}
+ul,ol{margin:0.5rem 0 1rem 1.5rem}li{margin-bottom:0.3rem}
+.sticky-nav{position:fixed;top:0;left:0;right:0;z-index:1000;background:var(--paper);border-bottom:2px solid var(--line);padding:0.5rem 0;box-shadow:0 2px 8px rgba(0,0,0,0.05);height:50px;display:flex;align-items:center}
+.sticky-nav .container{display:flex;align-items:center;width:100%}
+.nav-left{display:flex;align-items:center;gap:0.5rem;flex:1;overflow-x:auto;padding:0.2rem 0}
+.nav-right{display:flex;align-items:center;gap:0.5rem;flex-shrink:0}
+.nav-link{font-size:0.82rem;white-space:nowrap;padding:0.3rem 0.6rem;border-radius:var(--radius);text-decoration:none;color:var(--ink-soft);border:1.5px solid transparent;transition:all 0.2s;cursor:pointer}
+.nav-link:hover,.nav-link.active{border-color:var(--accent-coral);color:var(--accent-coral);background:rgba(224,122,95,0.08)}
+.dark-toggle{background:none;border:2px solid var(--line);border-radius:var(--radius);padding:0.25rem 0.5rem;cursor:pointer;font-size:1rem;color:var(--ink);line-height:1}
+.dark-toggle:hover{background:var(--bg-deep)}
+.page-wrapper{height:calc(100vh - 50px);margin-top:50px;position:relative;overflow:hidden}
+.page{display:none;position:absolute;inset:0;overflow-y:auto;padding:2rem 0 5rem}
+.page.active{display:block;animation:fadeIn 0.3s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.page-nav{position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:0.8rem;background:var(--paper);border:2px solid var(--line);border-radius:2rem;padding:0.4rem 1rem;box-shadow:var(--shadow);z-index:900}
+.page-nav button{background:none;border:none;font-size:1.3rem;cursor:pointer;color:var(--ink);padding:0.2rem 0.4rem;border-radius:var(--radius);transition:background 0.2s}
+.page-nav button:hover{background:var(--bg-deep)}
+.page-nav button:disabled{opacity:0.3;cursor:not-allowed}
+.page-indicator{font-family:"Kalam",cursive;font-size:0.9rem;color:var(--ink-soft);min-width:50px;text-align:center}
+.page-dots{display:flex;gap:4px;align-items:center}
+.page-dot{width:7px;height:7px;border-radius:50%;background:var(--bg-deep);border:1.5px solid var(--line);cursor:pointer;transition:all 0.2s}
+.page-dot.active{background:var(--accent-coral);transform:scale(1.4)}
+.card{background:var(--paper);border:2.5px solid var(--line);border-radius:var(--radius);padding:2rem;margin-bottom:2rem;box-shadow:var(--shadow);position:relative;transition:transform 0.2s,box-shadow 0.2s}
+.card:hover{transform:translateY(-2px);box-shadow:var(--shadow-deep)}
+.card.tilted-l{transform:rotate(-0.3deg)}.card.tilted-r{transform:rotate(0.3deg)}
+.card.tilted-l:hover{transform:rotate(-0.3deg) translateY(-2px)}.card.tilted-r:hover{transform:rotate(0.3deg) translateY(-2px)}
+.card-tag{position:absolute;top:-12px;left:20px;font-family:"Caveat",cursive;font-size:0.95rem;font-weight:700;padding:0.2rem 0.8rem;border-radius:var(--radius);border:2px solid var(--line);transform:rotate(-2deg)}
+.lab-card{background:linear-gradient(135deg,#f0f7f1,#e8f4e9);border-color:var(--accent-sage)}.lab-card .card-tag{background:var(--accent-sage);color:white}
+.hw-card{background:linear-gradient(135deg,#fef9f0,#fdf3e3);border-color:var(--accent-mustard)}.hw-card .card-tag{background:var(--accent-mustard);color:white}
+[data-theme="dark"] .lab-card{background:linear-gradient(135deg,#1a2f1a,#1f3d1f)}
+[data-theme="dark"] .hw-card{background:linear-gradient(135deg,#2f2a1a,#3d351f)}
+.btn{display:inline-block;font-family:"Noto Serif TC",serif;font-size:0.9rem;padding:0.5rem 1.2rem;border:2.5px solid var(--line);border-radius:var(--radius);background:var(--paper);color:var(--ink);cursor:pointer;box-shadow:3px 3px 0 rgba(58,52,42,0.15);transition:all 0.15s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 rgba(58,52,42,0.2)}
+.btn:active{transform:translate(1px,1px);box-shadow:1px 1px 0 rgba(58,52,42,0.1)}
+.btn-coral{background:var(--accent-coral);color:white}.btn-sage{background:var(--accent-sage);color:white}
+.btn-group{display:flex;gap:0.5rem;flex-wrap:wrap;margin:1rem 0}.btn-group .btn.active{background:var(--accent-coral);color:white}
+input[type="range"]{-webkit-appearance:none;width:100%;height:6px;background:var(--bg-deep);border-radius:3px;outline:none;border:1.5px solid var(--line)}
+input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;background:var(--accent-coral);border:2.5px solid var(--line);border-radius:50%;cursor:pointer}
+.table-wrap{overflow-x:auto;margin:1rem 0}table{width:100%;border-collapse:collapse;background:var(--paper);border:2px solid var(--line);font-size:0.9rem}
+th,td{padding:0.6rem 0.8rem;border:1.5px solid var(--line);text-align:left}th{background:var(--bg-deep);font-weight:700}
+code{font-family:"Courier New",monospace;background:rgba(58,52,42,0.08);padding:0.15rem 0.4rem;border-radius:3px;font-size:0.88rem}
+pre{background:var(--ink);color:var(--bg);padding:1.2rem;border-radius:var(--radius);overflow-x:auto;margin:1rem 0;border:2px solid var(--line);font-size:0.85rem;line-height:1.6}
+pre code{background:none;padding:0;color:inherit}
+blockquote{border-left:4px solid var(--accent-coral);padding:0.8rem 1.2rem;margin:1rem 0;font-family:"Caveat",cursive;font-size:1.2rem;color:var(--ink-soft);background:rgba(224,122,95,0.05);border-radius:0 var(--radius) var(--radius) 0}
+.term{border-bottom:2px dotted var(--accent-coral);position:relative;cursor:help}
+.term .tooltip{visibility:hidden;opacity:0;position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:0.6rem 1rem;border-radius:var(--radius);font-size:0.82rem;line-height:1.5;white-space:normal;width:max-content;max-width:300px;z-index:100;transition:opacity 0.2s;font-family:"Noto Serif TC",serif}
+.term .tooltip::after{content:"";position:absolute;top:100%;left:50%;transform:translateX(-50%);border:6px solid transparent;border-top-color:var(--ink)}
+.term:hover .tooltip{visibility:visible;opacity:1}
+details{margin:0.8rem 0;border:2px solid var(--line);border-radius:var(--radius);background:var(--paper);overflow:hidden}
+summary{padding:0.7rem 1rem;cursor:pointer;font-weight:700;background:var(--bg-deep);border-bottom:1.5px solid var(--line);list-style:none;display:flex;align-items:center;gap:0.5rem}
+summary::before{content:"+";font-weight:900;font-size:1.2rem;color:var(--accent-coral)}
+details[open] summary::before{content:"−"}details .detail-content{padding:1rem}summary::-webkit-details-marker{display:none}
+.lesson-header{font-family:"Fraunces",serif;font-size:2rem;font-weight:900;margin:1rem 0 2rem;padding:1rem 0;border-bottom:3px dashed var(--line);display:flex;align-items:center;gap:1rem}
+.lesson-num{display:inline-flex;align-items:center;justify-content:center;width:50px;height:50px;background:var(--accent-coral);color:white;border-radius:50%;font-size:1.4rem;border:3px solid var(--line);flex-shrink:0}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin:1.5rem 0}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin:1.5rem 0}
+.vs-layout{display:grid;grid-template-columns:1fr auto 1fr;gap:1rem;align-items:start;margin:1.5rem 0}
+.vs-divider{display:flex;align-items:center;justify-content:center;font-family:"Fraunces",serif;font-size:1.5rem;font-weight:900;color:var(--accent-coral);padding-top:2rem}
+.overview-card{background:var(--paper);border:2.5px solid var(--line);padding:1.2rem;border-radius:var(--radius);box-shadow:var(--shadow);transition:transform 0.2s}
+.overview-card:hover{transform:translateY(-3px) rotate(0.5deg)}
+.overview-card h4{font-size:1rem;margin-bottom:0.5rem;color:var(--accent-coral)}
+.overview-card ul{list-style:none;font-size:0.85rem;padding:0;margin:0}
+.overview-card li{padding:0.2rem 0}.overview-card li::before{content:"→ ";color:var(--accent-sage)}
+.svg-container{margin:1rem 0;display:flex;justify-content:center}.svg-container svg{max-width:100%;height:auto}
+svg .stroke{stroke:var(--line);stroke-width:2;fill:none}svg .fill-coral{fill:var(--accent-coral)}svg .fill-mustard{fill:var(--accent-mustard)}svg .fill-sage{fill:var(--accent-sage)}svg .fill-blue{fill:var(--accent-blue)}svg .fill-pink{fill:var(--accent-pink)}svg .fill-plum{fill:var(--accent-plum)}
+svg .label{font-family:"Caveat",cursive;font-size:14px;fill:var(--ink)}
+.interactive-area{background:linear-gradient(135deg,var(--bg-deep),var(--bg));border:2px solid var(--line);border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0}
+.interactive-area .display-text{font-family:"Kalam",cursive;font-size:1rem;color:var(--ink-soft);text-align:center;margin-top:0.8rem}
+.pixel-grid{display:grid;gap:1px;margin:0 auto;width:fit-content}.pixel-grid .pixel{width:18px;height:18px;border-radius:2px;transition:background-color 0.1s}
+.token-row{display:flex;flex-wrap:wrap;gap:0.5rem;justify-content:center;margin:1rem 0}
+.token-box{padding:0.4rem 0.8rem;border:2px solid var(--line);border-radius:var(--radius);font-size:1rem;position:relative;cursor:default;background:var(--paper)}
+.token-box .expert-dots{display:flex;gap:3px;justify-content:center;margin-top:4px}.token-box .expert-dot{width:8px;height:8px;border-radius:50%}
+.quiz-card{background:linear-gradient(135deg,#f5f0ff,#ede8ff);border:2.5px solid var(--accent-plum);border-radius:var(--radius);padding:1.5rem;margin:2rem 0}
+[data-theme="dark"] .quiz-card{background:linear-gradient(135deg,#1a1a2e,#2d1b4e)}
+.quiz-q{font-weight:700;font-size:1.05rem;margin-bottom:1rem}.quiz-opt{display:block;width:100%;text-align:left;padding:0.6rem 1rem;margin:0.4rem 0;border:2px solid var(--line);border-radius:var(--radius);background:var(--paper);cursor:pointer;font-size:0.9rem;transition:all 0.2s;font-family:"Noto Serif TC",serif;color:var(--ink)}
+.quiz-opt:hover{border-color:var(--accent-plum);background:rgba(138,106,138,0.1)}
+.quiz-opt.correct{background:#d4edda;border-color:#28a745;color:#155724}.quiz-opt.wrong{background:#f8d7da;border-color:#dc3545;color:#721c24}
+.quiz-feedback{margin-top:0.8rem;font-family:"Caveat",cursive;font-size:1.1rem;min-height:1.5rem}
+.attn-heatmap{display:flex;gap:0.4rem;flex-wrap:wrap;justify-content:center;margin:1rem 0}
+.attn-token{padding:0.5rem 0.8rem;border:2px solid var(--line);border-radius:var(--radius);font-size:1.1rem;cursor:pointer;transition:all 0.2s;background:var(--paper);user-select:none}
+.moe-bars{display:flex;gap:0.5rem;align-items:flex-end;height:150px;justify-content:center;margin:1rem 0;padding:0 1rem}
+.moe-bar-wrap{display:flex;flex-direction:column;align-items:center;gap:0.3rem;flex:1;max-width:60px}
+.moe-bar{width:100%;border-radius:var(--radius) var(--radius) 0 0;border:2px solid var(--line);transition:height 0.5s,background 0.3s}
+.moe-bar-label{font-size:0.7rem;font-family:"Kalam",cursive}.moe-bar-val{font-size:0.7rem;font-family:"Kalam",cursive}
+.moe-warning{color:#dc3545;font-weight:700;font-family:"Kalam",cursive;text-align:center;margin-top:0.5rem;min-height:1.5rem}
+.ssm-input{width:100%;padding:0.6rem 1rem;border:2px solid var(--line);border-radius:var(--radius);font-size:1rem;background:var(--paper);color:var(--ink);margin-bottom:1rem}
+.ssm-state-bars{display:flex;gap:4px;align-items:flex-end;height:100px;justify-content:center;margin:1rem 0}
+.ssm-bar{width:30px;border-radius:var(--radius) var(--radius) 0 0;background:var(--accent-blue);border:1.5px solid var(--line);transition:height 0.3s}
+.flash-bar-row{display:flex;align-items:center;gap:1rem;margin:0.8rem 0}
+.flash-bar-label{width:140px;font-size:0.85rem;font-family:"Kalam",cursive;text-align:right}
+.flash-bar-track{flex:1;height:28px;background:var(--bg-deep);border:1.5px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.flash-bar-fill{height:100%;border-radius:var(--radius);transition:width 0.4s;display:flex;align-items:center;padding-left:8px;font-size:0.75rem;color:white;font-weight:700}
+.flash-bar-fill.standard{background:var(--accent-coral)}.flash-bar-fill.flash{background:var(--accent-sage)}
+@media(max-width:768px){h1{font-size:1.8rem}.grid-2,.grid-4{grid-template-columns:1fr}.vs-layout{grid-template-columns:1fr}.vs-divider{padding:0.5rem 0}.card{padding:1.2rem}.lesson-header{font-size:1.4rem}.pixel-grid .pixel{width:14px;height:14px}.page-dots{display:none}}
+
+/* ===== Enhanced animations & polish ===== */
+/* reveal-on-enter: major blocks slide & fade in when a page becomes active */
+.reveal{opacity:0;transform:translateY(26px) scale(0.99)}
+.reveal.shown{opacity:1;transform:none;transition:opacity 0.6s cubic-bezier(.22,1,.36,1),transform 0.6s cubic-bezier(.22,1,.36,1)}
+@media(prefers-reduced-motion:reduce){.reveal,.reveal.shown{opacity:1!important;transform:none!important;transition:none!important}.bg-blobs,.hero-title,.hero-sub{animation:none!important}}
+
+/* top reading-progress bar (which page of N) */
+.read-progress{position:fixed;top:0;left:0;right:0;height:3px;background:transparent;z-index:1001;pointer-events:none}
+.read-progress-fill{height:100%;width:0;background:linear-gradient(90deg,var(--accent-coral),var(--accent-mustard),var(--accent-sage));box-shadow:0 0 8px rgba(224,122,95,0.5);transition:width 0.45s cubic-bezier(.22,1,.36,1)}
+
+/* soft animated decorative blobs behind everything */
+.bg-blobs{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.bg-blobs span{position:absolute;border-radius:50%;filter:blur(70px);opacity:0.16;animation:floatBlob 20s ease-in-out infinite}
+.bg-blobs span:nth-child(1){width:340px;height:340px;background:var(--accent-coral);top:-80px;left:-60px}
+.bg-blobs span:nth-child(2){width:300px;height:300px;background:var(--accent-sage);bottom:-90px;right:-50px;animation-delay:-7s}
+.bg-blobs span:nth-child(3){width:260px;height:260px;background:var(--accent-blue);top:40%;right:18%;animation-delay:-13s}
+@keyframes floatBlob{0%,100%{transform:translate(0,0) scale(1)}33%{transform:translate(45px,-30px) scale(1.12)}66%{transform:translate(-30px,45px) scale(0.92)}}
+
+/* hero: gradient-animated title + floating subtitle */
+.hero-title{background:linear-gradient(100deg,var(--accent-coral),var(--accent-mustard),var(--accent-plum),var(--accent-coral));background-size:300% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:heroGrad 8s ease infinite}
+@keyframes heroGrad{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+.hero-sub{animation:floatY 4s ease-in-out infinite}
+@keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.scroll-hint{font-family:"Kalam",cursive;color:var(--ink-soft);font-size:0.9rem;margin-top:1.5rem;animation:floatY 2.4s ease-in-out infinite}
+
+/* animated nav underline */
+.nav-link::after{content:"";position:absolute;left:0.6rem;right:0.6rem;bottom:0.05rem;height:2px;background:var(--accent-coral);transform:scaleX(0);transform-origin:left;transition:transform 0.25s}
+.nav-link:hover::after,.nav-link.active::after{transform:scaleX(1)}
+
+/* button shine sweep on hover */
+.btn{position:relative;overflow:hidden}
+.btn::before{content:"";position:absolute;top:0;left:-120%;width:55%;height:100%;background:linear-gradient(120deg,transparent,rgba(255,255,255,0.45),transparent);transform:skewX(-20deg);transition:left 0.55s;pointer-events:none}
+.btn:hover::before{left:150%}
+
+/* quiz score badge in nav */
+.quiz-score{font-family:"Kalam",cursive;font-size:0.85rem;padding:0.2rem 0.6rem;border:2px solid var(--line);border-radius:2rem;background:var(--paper);color:var(--ink);white-space:nowrap;line-height:1}
+.quiz-score.bump{animation:bump 0.4s}
+@keyframes bump{0%{transform:scale(1)}40%{transform:scale(1.25)}100%{transform:scale(1)}}
+
+/* quiz answer feedback animations */
+.quiz-opt.correct{animation:correctPop 0.45s}
+@keyframes correctPop{0%{transform:scale(1)}40%{transform:scale(1.04)}100%{transform:scale(1)}}
+.quiz-opt.wrong{animation:shake 0.4s}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+
+/* confetti burst */
+.confetti{position:fixed;width:9px;height:9px;z-index:2000;pointer-events:none;border-radius:2px;will-change:transform,opacity}
+@keyframes confettiFall{to{transform:translateY(240px) rotate(640deg);opacity:0}}
+
+/* softmax temperature demo */
+.softmax-row{display:flex;align-items:center;gap:0.8rem;margin:0.5rem 0}
+.softmax-label{width:64px;text-align:right;font-family:"Kalam",cursive;font-size:0.95rem}
+.softmax-track{flex:1;height:26px;background:var(--bg-deep);border:1.5px solid var(--line);border-radius:var(--radius);overflow:hidden}
+.softmax-fill{height:100%;background:linear-gradient(90deg,var(--accent-coral),var(--accent-mustard));border-radius:var(--radius);transition:width 0.35s cubic-bezier(.22,1,.36,1);display:flex;align-items:center;justify-content:flex-end;padding-right:6px;font-size:0.72rem;color:white;font-weight:700;min-width:26px}
+
+/* custom scrollbar per page */
+.page::-webkit-scrollbar{width:10px}
+.page::-webkit-scrollbar-thumb{background:var(--accent-coral);border-radius:5px;border:2px solid var(--bg)}
+.page::-webkit-scrollbar-track{background:transparent}
+
+/* interactive area glow + livelier page-nav */
+.interactive-area{transition:box-shadow 0.3s}
+.interactive-area:hover{box-shadow:0 0 0 2px rgba(224,122,95,0.22)}
+.page-nav{backdrop-filter:blur(4px)}
+.page-nav button:not(:disabled):hover{transform:scale(1.15)}
 </style>
 </head>
 <body>
 
-<!-- HEADER -->
-<header>
-  <div class="header-inner">
-    <div class="eyebrow">兩小時的架構巡禮 · 給剛學完 Transformer 的學弟</div>
-    <h1>現代 AI 模型<br><span class="underlined">架構導讀</span></h1>
-    <p class="subtitle">從 Diffusion 到 Sora，從 MoE 到 Mamba，<br>從 Whisper 到 GPT-4o — 把 2024-2026 的關鍵架構，一次串起來。</p>
+<div class="read-progress"><div class="read-progress-fill" id="readBar"></div></div>
+<div class="bg-blobs" aria-hidden="true"><span></span><span></span><span></span></div>
 
-    <div class="meta-row">
-      <div class="meta-item">📚 4 堂課</div>
-      <div class="meta-item">⏱ 約 120 分鐘</div>
-      <div class="meta-item">✏️ 7 份作業</div>
-      <div class="meta-item">🧪 12 個互動實驗</div>
-    </div>
-
-    <div class="float-deco float-1">把游標放到<br>有底線的詞上 ↓</div>
-    <div class="float-deco float-2">↘ 不只看，要動手玩</div>
-
-    <!-- HERO ILLUSTRATION -->
-    <div class="hero-illustration">
-      <svg width="100%" viewBox="0 0 800 280" style="max-width: 800px;">
-        <!-- Brain -->
-        <g transform="translate(400 140)">
-          <path class="stroke fill-pink" d="M -90 -40 Q -110 -50 -110 -20 Q -120 10 -100 30 Q -90 50 -60 50 L -50 60 Q -20 70 10 60 Q 40 70 70 50 L 80 50 Q 110 50 110 30 Q 130 10 110 -20 Q 110 -50 90 -40 Q 80 -65 50 -55 Q 30 -75 0 -65 Q -30 -75 -50 -55 Q -80 -65 -90 -40 Z"/>
-          <path class="stroke" d="M 0 -55 L 0 50" stroke-dasharray="3 3"/>
-          <path class="stroke" d="M -60 -20 Q -40 -30 -20 -10 Q -10 0 -30 20 Q -50 30 -70 10" />
-          <path class="stroke" d="M 60 -20 Q 40 -30 20 -10 Q 10 0 30 20 Q 50 30 70 10" />
-        </g>
-
-        <!-- Eye (vision) -->
-        <g transform="translate(170 140)">
-          <ellipse class="stroke fill-paper" cx="0" cy="0" rx="55" ry="30"/>
-          <circle class="stroke fill-blue" cx="0" cy="0" r="20"/>
-          <circle cx="0" cy="0" r="9" fill="#3a342a"/>
-          <circle cx="-4" cy="-3" r="3" fill="white"/>
-          <text class="label" text-anchor="middle" y="55">VLM / SAM / DETR</text>
-        </g>
-
-        <!-- Ear (audio) -->
-        <g transform="translate(630 140)">
-          <path class="stroke fill-mustard" d="M -25 -35 Q -40 -30 -45 0 Q -50 35 -25 40 Q -15 45 -10 35 Q 0 25 -5 10 Q -10 -10 0 -25 Q 10 -35 0 -45 Q -15 -45 -25 -35 Z"/>
-          <path class="stroke" d="M -20 0 Q -15 5 -20 15"/>
-          <path class="stroke" d="M -10 -10 Q -5 -5 -10 5"/>
-          <text class="label" text-anchor="middle" y="65">Whisper · GPT-4o</text>
-        </g>
-
-        <!-- Generative cloud -->
-        <g transform="translate(400 60)">
-          <path class="stroke fill-sage" d="M -40 0 Q -50 -20 -30 -25 Q -25 -40 0 -35 Q 25 -40 30 -25 Q 50 -20 40 0 Q 50 15 30 15 L -30 15 Q -50 15 -40 0 Z"/>
-          <text class="label" text-anchor="middle" y="3" style="font-size: 11px;">Diffusion · DiT</text>
-        </g>
-
-        <!-- LLM box -->
-        <g transform="translate(400 230)">
-          <rect class="stroke fill-coral" x="-50" y="-15" width="100" height="30" rx="3"/>
-          <text class="label" text-anchor="middle" y="6" fill="white">Transformer / Mamba / MoE</text>
-        </g>
-
-        <!-- Connector lines -->
-        <path class="stroke" d="M 220 140 Q 290 140 310 140" stroke-dasharray="4 4"/>
-        <path class="stroke" d="M 580 140 Q 510 140 490 140" stroke-dasharray="4 4"/>
-        <path class="stroke" d="M 400 100 L 400 90" stroke-dasharray="4 4"/>
-        <path class="stroke" d="M 400 200 L 400 215" stroke-dasharray="4 4"/>
-
-        <!-- Hand drawn arrow callouts -->
-        <text class="label-small" x="265" y="125" fill="#e07a5f" transform="rotate(-5 265 125)">看</text>
-        <text class="label-small" x="540" y="125" fill="#e07a5f" transform="rotate(5 540 125)">聽</text>
-        <text class="label-small" x="430" y="105" fill="#81a684">生成</text>
-        <text class="label-small" x="430" y="205" fill="#e07a5f">推理</text>
-      </svg>
-    </div>
-  </div>
-</header>
-
-<!-- TOC -->
-<nav class="toc">
-  <div class="toc-inner">
-    <span class="toc-label">目錄</span>
-    <a href="#overview">概覽</a>
-    <a href="#lesson1">第一堂 · 影像生成</a>
-    <a href="#lesson2">第二堂 · 影像理解</a>
-    <a href="#lesson3">第三堂 · LLM 效率</a>
-    <a href="#lesson4">第四堂 · 聲音 & 全局</a>
-  </div>
+<nav class="sticky-nav">
+<div class="container">
+<div class="nav-left">
+<span class="nav-link" data-nav="0">總覽</span>
+<span class="nav-link" data-nav="1">L1 Diffusion</span>
+<span class="nav-link" data-nav="2">L1 DETR</span>
+<span class="nav-link" data-nav="3">L1 DiT</span>
+<span class="nav-link" data-nav="4">L2 SAM</span>
+<span class="nav-link" data-nav="5">L2 VLM</span>
+<span class="nav-link" data-nav="6">L3 MoE</span>
+<span class="nav-link" data-nav="7">L3 Mamba</span>
+<span class="nav-link" data-nav="8">L3 RoPE</span>
+<span class="nav-link" data-nav="9">L4 Whisper</span>
+<span class="nav-link" data-nav="10">L4 Seamless</span>
+<span class="nav-link" data-nav="11">L4 Audio</span>
+<span class="nav-link" data-nav="12">L4 Chirp</span>
+<span class="nav-link" data-nav="13">L4 Scaling</span>
+<span class="nav-link" data-nav="14">L4 Multi</span>
+<span class="nav-link" data-nav="15">總結</span>
+</div>
+<div class="nav-right">
+<span class="quiz-score" id="quizScore" title="測驗答對題數">🎯 0/5</span>
+<button class="dark-toggle" id="darkToggle" title="Dark mode">🌙</button>
+</div>
+</div>
 </nav>
 
-<main>
-
-<!-- OVERVIEW -->
-<section id="overview">
-  <div class="intro">
-    <h3 style="margin-top: 0;"><span class="accent-mark">✦</span> 課程理念</h3>
-    <blockquote style="font-size: 1.25rem; margin: 1rem 0;">
-      先建立直覺、理解觀念、再動手實作、最後做出自己的東西。
-    </blockquote>
-    <p>這份教材不是論文摘要，也不是 API 教學。我們要做的事情是用最少的數學，最多的比喻，把 2024–2026 年最重要的模型架構串起來。學完之後，你應該能看懂大部分新論文摘要，並且知道它們在拼接哪些「樂高積木」。</p>
-    <p style="font-family: 'Caveat', cursive; font-size: 1.3rem; color: var(--accent-coral);">→ 整份網頁有大量底線詞、可拖動元件、互動模擬。盡量去玩，不只是讀。</p>
-  </div>
-
-  <div class="map-container">
-    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-      <h3 style="margin: 0;"><span class="accent-mark">★</span> 課程地圖</h3>
-      <span style="font-family: 'Caveat', cursive; color: var(--accent-coral);">點任何方塊都可跳轉</span>
-    </div>
-    <div class="map-grid">
-      <a class="map-item" href="#lesson1" style="text-decoration: none; color: inherit;">
-        <div class="num">第一堂</div>
-        <div class="title">影像生成的革命</div>
-        <div class="topics">DDPM · DETR · DiT (Sora 核心)</div>
-      </a>
-      <a class="map-item" href="#lesson2" style="text-decoration: none; color: inherit;">
-        <div class="num">第二堂</div>
-        <div class="title">影像理解的進化</div>
-        <div class="topics">SAM / SAM 2 · LLaVA · Qwen-VL</div>
-      </a>
-      <a class="map-item" href="#lesson3" style="text-decoration: none; color: inherit;">
-        <div class="num">第三堂</div>
-        <div class="title">LLM 的效率革命</div>
-        <div class="topics">MoE · Mamba · RoPE · FlashAttention</div>
-      </a>
-      <a class="map-item" href="#lesson4" style="text-decoration: none; color: inherit;">
-        <div class="num">第四堂</div>
-        <div class="title">聲音 + 全局視野</div>
-        <div class="topics">Whisper · GPT-4o · Scaling · Multimodal</div>
-      </a>
-    </div>
-  </div>
-
-  <details>
-    <summary>學前小檢查（建議花 30 秒）</summary>
-    <p style="margin-top: 0.5rem;">如果以下這些東西你都聽過、知道大概在做什麼，那這門課是為你準備的：</p>
-    <ul>
-      <li><span class="term">Self-attention<span class="tooltip">Q、K、V 三個矩陣，算 softmax(QK^T)V，讓 token 之間互相 attend</span></span> 的算法</li>
-      <li>CNN 的 <span class="term">convolution<span class="tooltip">用一個小 kernel 在影像上滑動，提取局部特徵</span></span> 是在做什麼</li>
-      <li>Cross-entropy loss 跟 MSE loss 的差別</li>
-      <li>知道 PyTorch 大概怎麼用</li>
-    </ul>
-    <p>如果有不熟，先把基本功補一下再看會更舒服。</p>
-  </details>
-</section>
-
-<!-- ============================================================== -->
-<!-- LESSON 1 : IMAGE GENERATION -->
-<!-- ============================================================== -->
-<section id="lesson1" class="lesson">
-  <div class="lesson-header">
-    <div class="lesson-num">第一堂課</div>
-    <h2>影像生成的革命</h2>
-    <p style="font-family: 'Caveat', cursive; font-size: 1.3rem; color: var(--ink-soft);">
-      從一團噪聲，怎麼長出一張貓？又怎麼長出一段 Sora 影片？
-    </p>
-  </div>
-
-  <!-- ============= PART A: DIFFUSION ============= -->
-  <h3><span class="accent-mark">A.</span> Diffusion Model — 從噪聲長出圖像</h3>
-
-  <div class="card tilted-l">
-    <span class="card-tag">直覺先行</span>
-    <p style="margin-top: 0.5rem;">想像你拿一張清晰的貓咪照片，往上面慢慢撒鹽巴，撒了一千次之後，整張照片變成純粹的雜訊。</p>
-    <p><strong>Diffusion 在做的事情，就是「學會把這個過程倒帶回去」。</strong></p>
-    <p>倒帶的時候，模型每一步只需要回答一個問題：<br><span style="font-family: 'Caveat', cursive; font-size: 1.3rem; color: var(--accent-coral);">「這張看起來髒髒的圖，比起一秒前，多了哪些雜訊？」</span></p>
-    <p>把預測到的雜訊減掉，圖就乾淨了一點點。重複幾十次，純雜訊就變成新圖了。</p>
-  </div>
-
-  <!-- INTERACTIVE: Diffusion process -->
-  <div class="lab">
-    <h4>實驗一：你來動手做 forward diffusion</h4>
-    <p>下面這張圖原本是一隻貓 (像素藝術)。拖動 <strong>t</strong> 看雜訊怎麼覆蓋它。從 t=0（原圖）到 t=1000（純雜訊），這就是 forward process。</p>
-
-    <div style="display: flex; gap: 2rem; align-items: center; flex-wrap: wrap; margin: 1rem 0;">
-      <canvas id="diffusion-canvas" width="240" height="240"></canvas>
-      <div style="flex: 1; min-width: 250px;">
-        <div class="slider-row">
-          <span class="slider-label">時間步 t</span>
-          <input type="range" id="diffusion-t" min="0" max="1000" value="0">
-          <span class="slider-value" id="diffusion-t-value">0</span>
-        </div>
-        <div style="font-family: 'Caveat', cursive; color: var(--ink-soft); font-size: 1.1rem; margin-top: 1rem;">
-          觀察：高頻細節（鬍鬚、輪廓）<br>比低頻結構（整體形狀）更早被淹沒。
-        </div>
-        <div class="btn-group">
-          <button onclick="animateDiffusion()">▶ 自動播放</button>
-          <button onclick="document.getElementById('diffusion-t').value = 0; updateDiffusion();">↺ 重設</button>
-        </div>
-      </div>
-    </div>
-
-    <p class="interactive-hint">點圖片本身可以重新隨機化雜訊種子</p>
-  </div>
-
-  <h4>數學一點點（不會很多）</h4>
-
-  <div class="math">
-    x<sub>t</sub> = √α̅<sub>t</sub> · x<sub>0</sub> + √(1 - α̅<sub>t</sub>) · ε,&nbsp;&nbsp; ε ~ N(0, I)
-  </div>
-
-  <p>這個式子讓你「<strong>一步直接跳到任意 t</strong>」，不用真的跑 t 次迴圈。<span class="term">α̅<sub>t</sub><span class="tooltip">noise schedule，預先定好的衰減係數，控制每一步加多少雜訊</span></span> 越大代表還很乾淨，越小代表越接近雜訊。</p>
-
-  <h4>Reverse Process：模型學什麼？</h4>
-  <p>訓練一個神經網路 <code class="inline">ε<sub>θ</sub>(x<sub>t</sub>, t)</code>，輸入帶噪圖和時間步，<strong>預測加進去的雜訊</strong>。Loss 簡單到不可思議：</p>
-
-  <div class="math">L = E[‖ε - ε<sub>θ</sub>(x<sub>t</sub>, t)‖²]</div>
-
-  <p>就是 <span class="term">MSE<span class="tooltip">Mean Squared Error，最簡單的回歸 loss</span></span>。對，整個 Diffusion Model 的核心 loss，就是 MSE。</p>
-
-  <div class="diagram">
-    <div class="diagram-title">U-Net 架構（DDPM 的去噪器）</div>
-    <svg width="100%" viewBox="0 0 700 280" style="max-width: 700px; display: block; margin: 0 auto;">
-      <!-- Down -->
-      <rect class="stroke fill-pink" x="40" y="100" width="60" height="80" rx="3"/>
-      <rect class="stroke fill-pink" x="120" y="120" width="50" height="60" rx="3"/>
-      <rect class="stroke fill-pink" x="190" y="135" width="40" height="45" rx="3"/>
-      <!-- Bottleneck -->
-      <rect class="stroke fill-coral" x="250" y="145" width="40" height="30" rx="3"/>
-      <text class="label-small" x="270" y="195" text-anchor="middle">latent</text>
-      <!-- Up -->
-      <rect class="stroke fill-sage" x="310" y="135" width="40" height="45" rx="3"/>
-      <rect class="stroke fill-sage" x="370" y="120" width="50" height="60" rx="3"/>
-      <rect class="stroke fill-sage" x="440" y="100" width="60" height="80" rx="3"/>
-
-      <!-- Skip connections -->
-      <path class="stroke" d="M 70 100 Q 200 50 470 100" stroke-dasharray="4 3" stroke="#e07a5f"/>
-      <path class="stroke" d="M 145 120 Q 250 80 395 120" stroke-dasharray="4 3" stroke="#e07a5f"/>
-      <path class="stroke" d="M 210 135 Q 280 110 330 135" stroke-dasharray="4 3" stroke="#e07a5f"/>
-
-      <!-- Arrows -->
-      <path class="stroke" d="M 100 140 L 120 145" marker-end="url(#a1)"/>
-      <path class="stroke" d="M 170 150 L 190 155"/>
-      <path class="stroke" d="M 230 158 L 250 160"/>
-      <path class="stroke" d="M 290 160 L 310 158"/>
-      <path class="stroke" d="M 350 155 L 370 150"/>
-      <path class="stroke" d="M 420 145 L 440 140"/>
-
-      <!-- Input/Output -->
-      <text class="label" x="70" y="220" text-anchor="middle">x<tspan font-size="11" baseline-shift="sub">t</tspan></text>
-      <text class="label-small" x="70" y="240" text-anchor="middle">(noisy image)</text>
-
-      <text class="label" x="470" y="220" text-anchor="middle">ε</text>
-      <text class="label-small" x="470" y="240" text-anchor="middle">(predicted noise)</text>
-
-      <!-- Time embedding -->
-      <ellipse class="stroke fill-mustard" cx="600" cy="80" rx="50" ry="20"/>
-      <text class="label" x="600" y="85" text-anchor="middle">t embedding</text>
-      <path class="stroke" d="M 600 100 Q 500 130 350 145" stroke-dasharray="3 3" stroke="#e3a857"/>
-
-      <!-- Skip annotations -->
-      <text class="label-small" x="270" y="50" text-anchor="middle" fill="#e07a5f">skip connections (保留高頻細節)</text>
-
-      <!-- Encoder/Decoder -->
-      <text class="label-small" x="120" y="80" text-anchor="middle" fill="#6b5d4a">壓縮 (encoder)</text>
-      <text class="label-small" x="430" y="80" text-anchor="middle" fill="#6b5d4a">還原 (decoder)</text>
-    </svg>
-    <p class="interactive-hint">U-Net 把圖片壓小再放大，過程中靠 skip connection 保留細節</p>
-  </div>
-
-  <div class="tldr">
-    <strong>Diffusion 三句話總結</strong><br>
-    1. Forward = 加噪聲（不需學習，數學公式）<br>
-    2. Reverse = 學去噪（用 U-Net 預測噪聲）<br>
-    3. Loss = MSE between 預測噪聲 和 真噪聲
-  </div>
-
-  <h4>兩個常見變形</h4>
-  <table>
-    <thead><tr><th>變形</th><th>改了什麼</th><th>為什麼</th></tr></thead>
-    <tbody>
-      <tr><td><strong>DDIM</strong></td><td>把 Markov chain 改成非 Markov</td><td>採樣可以跳步，1000 步壓到 50 步</td></tr>
-      <tr><td><strong>Latent Diffusion</strong> (Stable Diffusion)</td><td>在 VAE 壓縮後的 latent 上做 diffusion</td><td>256×256×3 → 32×32×4，省 48 倍計算</td></tr>
-    </tbody>
-  </table>
-
-  <div class="homework">
-    <h4>📝 作業 1：選一題（建議動手題）</h4>
-    <p><strong>A. 動手題</strong>：用 HuggingFace <code class="inline">diffusers</code> 載 Stable Diffusion v1.5：</p>
-    <ol>
-      <li>產生 5 張不同 prompt 的圖</li>
-      <li>印出 forward process 中 t = 0, 250, 500, 750, 999 時的雜訊圖</li>
-      <li>比較 <code class="inline">num_inference_steps = 10, 25, 50</code> 的品質差異</li>
-    </ol>
-    <p><strong>B. 思考題</strong>：如果把 forward process 的雜訊從高斯改成均勻分布，訓練還會收斂嗎？loss 要怎麼改？對最後品質有什麼影響？寫 200 字。</p>
-  </div>
-
-
-  <!-- ============= PART B: DETR ============= -->
-  <h3><span class="accent-mark">B.</span> DETR — 偵測 = 集合預測</h3>
-
-  <div class="card tilted-r">
-    <span class="card-tag coral">破壞式創新</span>
-    <p>傳統物件偵測（Faster R-CNN, YOLO）的工作流程很複雜：先生 anchor → 對每個 anchor 分類 + 回歸 → 跑 NMS 把重疊框去掉。每一步都是手工設計的 prior，調參調到死。</p>
-    <p style="font-size: 1.2rem; font-family: 'Caveat', cursive; color: var(--accent-coral);">DETR 的洞見：為什麼不直接讓 Transformer 一次吐出所有框？</p>
-  </div>
-
-  <div class="diagram">
-    <div class="diagram-title">DETR 架構：CNN + Transformer + Object Queries</div>
-    <svg width="100%" viewBox="0 0 800 360" style="max-width: 800px; display: block; margin: 0 auto;">
-      <!-- Image -->
-      <g transform="translate(40 130)">
-        <rect class="stroke fill-paper" width="80" height="60" rx="2"/>
-        <circle cx="20" cy="20" r="8" fill="#e07a5f" opacity="0.6"/>
-        <rect x="40" y="30" width="20" height="20" fill="#81a684" opacity="0.6"/>
-        <text class="label-small" x="40" y="80" text-anchor="middle">Input image</text>
-      </g>
-
-      <!-- CNN backbone -->
-      <g transform="translate(160 110)">
-        <rect class="stroke fill-pink" width="80" height="100" rx="3"/>
-        <text class="label" x="40" y="55" text-anchor="middle">CNN</text>
-        <text class="label-small" x="40" y="73" text-anchor="middle">(ResNet)</text>
-      </g>
-
-      <!-- Feature map -->
-      <g transform="translate(280 130)">
-        <rect class="stroke fill-mustard" width="60" height="60" rx="2"/>
-        <text class="label-small" x="30" y="80" text-anchor="middle">feature</text>
-        <text class="label-small" x="30" y="93" text-anchor="middle">H/32×W/32</text>
-      </g>
-
-      <!-- Encoder -->
-      <g transform="translate(380 90)">
-        <rect class="stroke fill-blue" width="100" height="140" rx="3"/>
-        <text class="label" x="50" y="55" text-anchor="middle" fill="white">Transformer</text>
-        <text class="label" x="50" y="78" text-anchor="middle" fill="white">Encoder</text>
-        <text class="label-small" x="50" y="100" text-anchor="middle" fill="white">self-attn</text>
-        <text class="label-small" x="50" y="115" text-anchor="middle" fill="white">×6 layers</text>
-      </g>
-
-      <!-- Decoder -->
-      <g transform="translate(530 90)">
-        <rect class="stroke fill-plum" width="120" height="140" rx="3"/>
-        <text class="label" x="60" y="50" text-anchor="middle" fill="white">Transformer</text>
-        <text class="label" x="60" y="73" text-anchor="middle" fill="white">Decoder</text>
-        <text class="label-small" x="60" y="98" text-anchor="middle" fill="white">cross-attn</text>
-        <text class="label-small" x="60" y="113" text-anchor="middle" fill="white">×6 layers</text>
-      </g>
-
-      <!-- Object queries -->
-      <g transform="translate(530 270)">
-        <rect class="stroke fill-coral" width="120" height="50" rx="3"/>
-        <text class="label" x="60" y="22" text-anchor="middle" fill="white">100 Object Queries</text>
-        <text class="label-small" x="60" y="40" text-anchor="middle" fill="white">(learnable vectors)</text>
-      </g>
-
-      <!-- FFN heads -->
-      <g transform="translate(700 110)">
-        <rect class="stroke fill-sage" width="80" height="50" rx="3"/>
-        <text class="label-small" x="40" y="20" text-anchor="middle" fill="white">FFN heads</text>
-        <text class="label-small" x="40" y="35" text-anchor="middle" fill="white">(class, bbox)</text>
-      </g>
-
-      <!-- Output predictions -->
-      <g transform="translate(700 180)">
-        <rect class="stroke fill-paper" width="80" height="50" rx="2"/>
-        <text class="label-small" x="40" y="20" text-anchor="middle">100 預測</text>
-        <text class="label-small" x="40" y="35" text-anchor="middle">(or ∅)</text>
-      </g>
-
-      <!-- Arrows -->
-      <path class="stroke" d="M 120 160 L 160 160"/>
-      <path class="stroke" d="M 240 160 L 280 160"/>
-      <path class="stroke" d="M 340 160 L 380 160"/>
-      <path class="stroke" d="M 480 160 L 530 160"/>
-      <path class="stroke" d="M 590 270 L 590 230" stroke-dasharray="3 3"/>
-      <path class="stroke" d="M 650 160 L 700 135"/>
-      <path class="stroke" d="M 700 205 L 650 205" marker-start="url(#a1)" stroke-dasharray="2 2"/>
-
-      <text class="label-small" x="595" y="262" text-anchor="middle" fill="#e07a5f">queries 進入</text>
-    </svg>
-  </div>
-
-  <h4>核心創新：Object Queries</h4>
-  <p>Decoder 的輸入不是文字 token，而是 <strong>N 個可學習的向量</strong>（通常 100）。每個 query 自己去問 image features：「我這個位置有什麼東西？」訓練完後，每個 query 會專門化成不同的「偵測習慣」（左上、右下、大物、小物 etc.）。</p>
-
-  <h4>核心創新：Bipartite Matching Loss</h4>
-  <div class="lab">
-    <h4>實驗二：理解 Hungarian 配對</h4>
-    <p>模型吐 100 個框，但 ground truth 只有 3 個物體。下面這個小 demo 顯示了 <span class="term">Hungarian Algorithm<span class="tooltip">經典組合優化算法，找雙邊圖中最低總成本的一對一配對。複雜度 O(n³)</span></span> 怎麼一對一配對。</p>
-
-    <svg id="hungarian-svg" width="100%" viewBox="0 0 600 280" style="max-width: 600px; display: block; margin: 1rem auto;">
-      <!-- predictions left -->
-      <g id="preds"></g>
-      <!-- gt right -->
-      <g id="gts"></g>
-      <!-- matching lines -->
-      <g id="matching"></g>
-    </svg>
-
-    <div class="btn-group">
-      <button onclick="randomizeHungarian()">🎲 隨機新場景</button>
-      <button onclick="showMatching()" class="active">顯示配對</button>
-    </div>
-    <p class="interactive-hint">每次配對都是「全局最佳」，這就是為什麼 DETR 不需要 NMS</p>
-  </div>
-
-  <div class="highlight-box">
-    <span class="icon">★</span> <strong>為什麼這堂課要講 DETR？</strong><br>
-    因為它示範了一個重要思想轉變：<em>把任何任務都改寫成「集合預測 + Transformer」</em>。這個思想在 SAM、Sora、LLaVA 都看得到影子。
-  </div>
-
-  <div class="homework">
-    <h4>📝 作業 2：DETR 視覺化</h4>
-    <p>用 HuggingFace <code class="inline">facebook/detr-resnet-50</code>，丟一張你自己拍的照片：</p>
-    <ol>
-      <li>視覺化 100 個 object queries 中<strong>有偵測到東西</strong>的那幾個的 attention map</li>
-      <li>觀察不同 query 是否真的有「空間偏好」（例如 query #5 都偵測左上角）</li>
-      <li>改變輸入圖片解析度，觀察小物體偵測率變化</li>
-    </ol>
-  </div>
-
-
-  <!-- ============= PART C: DiT ============= -->
-  <h3><span class="accent-mark">C.</span> DiT — Sora 背後的 Transformer</h3>
-
-  <div class="card tilted-l">
-    <span class="card-tag blue">為什麼換掉 U-Net？</span>
-    <p>U-Net 在 Diffusion 上做得很好，但它有一個致命問題：<strong>不太 scale</strong>。而 Transformer 已經被 GPT、ViT 證明過：<strong>同樣的架構，加參數、加資料、加算力，效果會穩定變好。</strong></p>
-    <p>Peebles & Xie（2022）問：能不能把 U-Net 換成 Transformer？答案是可以，而且 scaling 性質非常漂亮。</p>
-  </div>
-
-  <div class="lab">
-    <h4>實驗三：Patchify 拆解</h4>
-    <p>DiT 把 latent image 切成 patches，每個 patch 變成一個 token。下面拖動 patch size 看會生成多少 token。</p>
-
-    <div style="display: flex; gap: 2rem; align-items: center; flex-wrap: wrap;">
-      <div>
-        <svg id="patchify-svg" width="240" height="240"></svg>
-      </div>
-      <div style="flex: 1; min-width: 250px;">
-        <div class="slider-row">
-          <span class="slider-label">Patch size</span>
-          <input type="range" id="patch-p" min="2" max="16" value="4" step="2">
-          <span class="slider-value" id="patch-p-value">4</span>
-        </div>
-        <p style="font-family: 'Caveat', cursive; font-size: 1.2rem; color: var(--ink-soft);">
-          Latent 32×32 → token 數 = <span id="token-count" style="color: var(--accent-coral); font-weight: bold;">64</span><br>
-          序列長度 = <span id="seq-len" style="color: var(--accent-coral); font-weight: bold;">64</span><br>
-          attention 計算量 ∝ <span id="attn-cost" style="color: var(--accent-coral); font-weight: bold;">4,096</span>
-        </p>
-        <p style="margin-top: 1rem; color: var(--ink-soft); font-size: 0.9rem;">
-          Patch 越小 → 解析度越高，但計算量平方暴增。<br>
-          DiT-XL/2 用 patch=2，是品質與效率的甜蜜點。
-        </p>
-      </div>
-    </div>
-  </div>
-
-  <h4>關鍵技術：adaLN-Zero</h4>
-  <p>怎麼把「現在是第 t 步」、「我要生成貓」這些條件注入 Transformer？DiT 比較了三種方式：</p>
-
-  <table>
-    <thead><tr><th>注入方式</th><th>怎麼做</th><th>效果</th></tr></thead>
-    <tbody>
-      <tr><td>In-context</td><td>把條件當成額外 token</td><td>還行</td></tr>
-      <tr><td>Cross-attention</td><td>每層加 cross-attn 層</td><td>多了參數</td></tr>
-      <tr><td><strong>adaLN-Zero</strong> ✓</td><td>讓條件動態調整 LayerNorm 的 γ, β</td><td>最好且最省參數</td></tr>
-    </tbody>
-  </table>
-
-  <p><span class="term">Zero-init<span class="tooltip">把 adaLN 輸出的 γ, β 初始化成 0，這樣訓練一開始 Transformer block 等同於恆等映射，更容易收斂</span></span> 是訓練穩定的關鍵。</p>
-
-  <h4>從 DiT 到 Sora</h4>
-  <p>Sora 把 DiT 從 2D 圖延伸到 3D 時空：</p>
-  <ol>
-    <li>用 spatial-temporal autoencoder 把影片壓成 latent</li>
-    <li>Latent 切成 <span class="term">spacetime patches<span class="tooltip">2D patch 加上時間維度，每個 patch 包含一段短時間內的小區域。Sora 的關鍵之一</span></span></li>
-    <li>DiT 在這些 patches 上做 diffusion</li>
-    <li>用 3D positional encoding 讓模型支援任意解析度、任意長度</li>
-  </ol>
-
-  <div class="diagram">
-    <div class="diagram-title">Sora 工作流程</div>
-    <svg width="100%" viewBox="0 0 800 200" style="max-width: 800px; display: block; margin: 0 auto;">
-      <!-- Video -->
-      <g transform="translate(20 60)">
-        <rect class="stroke fill-pink" width="60" height="40" rx="2"/>
-        <rect class="stroke fill-pink" width="60" height="40" rx="2" transform="translate(8 8)"/>
-        <rect class="stroke fill-pink" width="60" height="40" rx="2" transform="translate(16 16)"/>
-        <text class="label-small" x="38" y="80" text-anchor="middle">Video frames</text>
-      </g>
-
-      <!-- Encoder -->
-      <g transform="translate(140 70)">
-        <rect class="stroke fill-blue" width="80" height="40" rx="3"/>
-        <text class="label-small" x="40" y="18" text-anchor="middle" fill="white">3D VAE</text>
-        <text class="label-small" x="40" y="32" text-anchor="middle" fill="white">Encoder</text>
-      </g>
-
-      <!-- Spacetime patches -->
-      <g transform="translate(260 50)">
-        <g id="patch-cubes">
-          <rect class="stroke fill-mustard" x="0" y="0" width="20" height="20"/>
-          <rect class="stroke fill-mustard" x="22" y="0" width="20" height="20"/>
-          <rect class="stroke fill-mustard" x="44" y="0" width="20" height="20"/>
-          <rect class="stroke fill-mustard" x="0" y="22" width="20" height="20"/>
-          <rect class="stroke fill-mustard" x="22" y="22" width="20" height="20"/>
-          <rect class="stroke fill-mustard" x="44" y="22" width="20" height="20"/>
-          <rect class="stroke fill-mustard" x="0" y="44" width="20" height="20"/>
-          <rect class="stroke fill-mustard" x="22" y="44" width="20" height="20"/>
-          <rect class="stroke fill-mustard" x="44" y="44" width="20" height="20"/>
-        </g>
-        <text class="label-small" x="32" y="90" text-anchor="middle">spacetime patches</text>
-      </g>
-
-      <!-- DiT -->
-      <g transform="translate(370 60)">
-        <rect class="stroke fill-coral" width="120" height="60" rx="3"/>
-        <text class="label" x="60" y="30" text-anchor="middle" fill="white">DiT</text>
-        <text class="label-small" x="60" y="48" text-anchor="middle" fill="white">+ text condition</text>
-      </g>
-
-      <!-- Generated patches -->
-      <g transform="translate(530 50)">
-        <g>
-          <rect class="stroke fill-sage" x="0" y="0" width="20" height="20"/>
-          <rect class="stroke fill-sage" x="22" y="0" width="20" height="20"/>
-          <rect class="stroke fill-sage" x="44" y="0" width="20" height="20"/>
-          <rect class="stroke fill-sage" x="0" y="22" width="20" height="20"/>
-          <rect class="stroke fill-sage" x="22" y="22" width="20" height="20"/>
-          <rect class="stroke fill-sage" x="44" y="22" width="20" height="20"/>
-          <rect class="stroke fill-sage" x="0" y="44" width="20" height="20"/>
-          <rect class="stroke fill-sage" x="22" y="44" width="20" height="20"/>
-          <rect class="stroke fill-sage" x="44" y="44" width="20" height="20"/>
-        </g>
-      </g>
-
-      <!-- Decoder -->
-      <g transform="translate(630 70)">
-        <rect class="stroke fill-blue" width="80" height="40" rx="3"/>
-        <text class="label-small" x="40" y="18" text-anchor="middle" fill="white">3D VAE</text>
-        <text class="label-small" x="40" y="32" text-anchor="middle" fill="white">Decoder</text>
-      </g>
-
-      <!-- Output video -->
-      <g transform="translate(740 60)">
-        <rect class="stroke fill-pink" width="40" height="30" rx="2"/>
-        <rect class="stroke fill-pink" width="40" height="30" rx="2" transform="translate(5 5)"/>
-        <rect class="stroke fill-pink" width="40" height="30" rx="2" transform="translate(10 10)"/>
-        <text class="label-small" x="30" y="70" text-anchor="middle">New video</text>
-      </g>
-
-      <!-- Arrows -->
-      <path class="stroke" d="M 90 90 L 140 90"/>
-      <path class="stroke" d="M 220 90 L 260 90"/>
-      <path class="stroke" d="M 330 90 L 370 90"/>
-      <path class="stroke" d="M 490 90 L 530 90"/>
-      <path class="stroke" d="M 600 90 L 630 90"/>
-      <path class="stroke" d="M 710 90 L 740 90"/>
-
-      <text class="label-small" x="450" y="155" text-anchor="middle" fill="#e07a5f">3D Position Encoding 讓模型支援任意解析度、任意時長</text>
-    </svg>
-  </div>
-
-  <div class="tldr">
-    <strong>DiT 三句話總結</strong><br>
-    1. Diffusion 提供穩定訓練、多樣性、條件控制<br>
-    2. Transformer 提供 scaling、長序列、多模態接軌<br>
-    3. 兩者合體 = Stable Diffusion 3 / Flux / Sora 的底層
-  </div>
-
-  <div class="homework">
-    <h4>📝 作業 3：DiT 設計題</h4>
-    <p>假設你要從零打造一個「3D 物體生成模型」，輸入是文字、輸出是 3D mesh：</p>
-    <ol>
-      <li>你會用 U-Net 還是 Transformer 當 backbone？為什麼？</li>
-      <li>你的 latent space 要怎麼設計？（提示：3D 資料怎麼壓縮）</li>
-      <li>positional encoding 要怎麼設計？</li>
-      <li>訓練資料從哪來？</li>
-    </ol>
-    <p>寫一份 1 頁的設計文件，不需要寫程式。</p>
-  </div>
-
-</section>
-
-<!-- ============================================================== -->
-<!-- LESSON 2 : IMAGE UNDERSTANDING -->
-<!-- ============================================================== -->
-<section id="lesson2" class="lesson">
-  <div class="lesson-header">
-    <div class="lesson-num">第二堂課</div>
-    <h2>影像理解的進化</h2>
-    <p style="font-family: 'Caveat', cursive; font-size: 1.3rem; color: var(--ink-soft);">
-      讓電腦不只看到，還要能聽得懂你指什麼、能跟你討論看到的東西。
-    </p>
-  </div>
-
-  <!-- ============= PART A: SAM ============= -->
-  <h3><span class="accent-mark">A.</span> SAM / SAM 2 — 可提示分割之王</h3>
-
-  <div class="card">
-    <span class="card-tag sage">基底模型思想</span>
-    <p>過去做分割：每個任務（醫療、衛星、人像）都要訓一個專屬模型，標 mask 也很貴。</p>
-    <p>SAM 的想法：<strong>訓一個基底模型，使用者透過「提示」（點、框、文字）告訴它要分割什麼。</strong>就像 ChatGPT 之於語言一樣，SAM 想當分割界的基底模型。</p>
-  </div>
-
-  <div class="diagram">
-    <div class="diagram-title">SAM 架構：三大塊</div>
-    <svg width="100%" viewBox="0 0 800 320" style="max-width: 800px; display: block; margin: 0 auto;">
-      <!-- Image -->
-      <g transform="translate(40 50)">
-        <rect class="stroke fill-paper" width="70" height="55" rx="2"/>
-        <circle cx="20" cy="25" r="10" fill="#e07a5f" opacity="0.5"/>
-        <rect x="40" y="25" width="20" height="20" fill="#81a684" opacity="0.5"/>
-        <text class="label-small" x="35" y="75" text-anchor="middle">Image</text>
-        <text class="label-small" x="35" y="88" text-anchor="middle">1024×1024</text>
-      </g>
-
-      <!-- Image encoder (big) -->
-      <g transform="translate(150 30)">
-        <rect class="stroke fill-blue" width="140" height="100" rx="3"/>
-        <text class="label" x="70" y="40" text-anchor="middle" fill="white">Image Encoder</text>
-        <text class="label" x="70" y="60" text-anchor="middle" fill="white">(ViT-H)</text>
-        <text class="label-small" x="70" y="78" text-anchor="middle" fill="white">大！跑一次就好</text>
-        <text class="label-small" x="70" y="92" text-anchor="middle" fill="white">99% 計算在這</text>
-      </g>
-
-      <!-- Image embedding -->
-      <g transform="translate(330 50)">
-        <rect class="stroke fill-mustard" width="60" height="60" rx="2"/>
-        <text class="label-small" x="30" y="78" text-anchor="middle">Image emb</text>
-        <text class="label-small" x="30" y="91" text-anchor="middle">64×64×256</text>
-      </g>
-
-      <!-- Prompts -->
-      <g transform="translate(40 200)">
-        <rect class="stroke fill-paper" width="80" height="30" rx="2"/>
-        <circle cx="20" cy="15" r="3" fill="#e07a5f"/>
-        <text class="label-small" x="55" y="20">點 / 框</text>
-      </g>
-
-      <g transform="translate(150 195)">
-        <rect class="stroke fill-coral" width="140" height="40" rx="3"/>
-        <text class="label" x="70" y="20" text-anchor="middle" fill="white">Prompt Encoder</text>
-        <text class="label-small" x="70" y="33" text-anchor="middle" fill="white">(輕量)</text>
-      </g>
-
-      <g transform="translate(330 200)">
-        <rect class="stroke fill-mustard" width="60" height="30" rx="2"/>
-        <text class="label-small" x="30" y="20" text-anchor="middle">Prompt emb</text>
-      </g>
-
-      <!-- Mask decoder -->
-      <g transform="translate(440 110)">
-        <rect class="stroke fill-plum" width="140" height="80" rx="3"/>
-        <text class="label" x="70" y="25" text-anchor="middle" fill="white">Mask Decoder</text>
-        <text class="label-small" x="70" y="45" text-anchor="middle" fill="white">輕量 Transformer</text>
-        <text class="label-small" x="70" y="60" text-anchor="middle" fill="white">~ 毫秒級</text>
-        <text class="label-small" x="70" y="74" text-anchor="middle" fill="white">即時互動</text>
-      </g>
-
-      <!-- Output: 3 masks -->
-      <g transform="translate(620 50)">
-        <rect class="stroke fill-sage" width="60" height="50" rx="2"/>
-        <text class="label-small" x="30" y="65" text-anchor="middle">whole</text>
-      </g>
-      <g transform="translate(620 110)">
-        <rect class="stroke fill-sage" width="60" height="50" rx="2" opacity="0.7"/>
-        <text class="label-small" x="30" y="125" text-anchor="middle">part</text>
-      </g>
-      <g transform="translate(620 170)">
-        <rect class="stroke fill-sage" width="60" height="50" rx="2" opacity="0.5"/>
-        <text class="label-small" x="30" y="185" text-anchor="middle">subpart</text>
-      </g>
-      <text class="label-small" x="650" y="245" text-anchor="middle" fill="#e07a5f">3 個粒度</text>
-      <text class="label-small" x="650" y="258" text-anchor="middle" fill="#e07a5f">候選 mask</text>
-
-      <!-- Arrows -->
-      <path class="stroke" d="M 110 78 L 150 78"/>
-      <path class="stroke" d="M 290 80 L 330 80"/>
-      <path class="stroke" d="M 390 80 Q 430 80 440 130" stroke-dasharray="3 3"/>
-      <path class="stroke" d="M 120 215 L 150 215"/>
-      <path class="stroke" d="M 290 215 L 330 215"/>
-      <path class="stroke" d="M 390 215 Q 430 215 440 175" stroke-dasharray="3 3"/>
-
-      <path class="stroke" d="M 580 130 L 620 75"/>
-      <path class="stroke" d="M 580 150 L 620 135"/>
-      <path class="stroke" d="M 580 170 L 620 195"/>
-
-      <text class="label-small" x="370" y="160" text-anchor="middle" fill="#6b5d4a">融合</text>
-    </svg>
-  </div>
-
-  <div class="lab">
-    <h4>實驗四：互動式分割模擬</h4>
-    <p>下面是模擬的 SAM 介面。點圖片上的物體，看 SAM 怎麼根據你的點生成 mask（這只是視覺模擬，不是真的 SAM）。</p>
-
-    <div class="canvas-wrap">
-      <svg id="sam-canvas" width="400" height="280" viewBox="0 0 400 280" style="border: 2px solid var(--line); background: var(--paper);">
-        <!-- Background scene -->
-        <rect width="400" height="280" fill="#fbf6e9"/>
-        <!-- Sky -->
-        <rect width="400" height="120" fill="#cfe1f2" opacity="0.5"/>
-        <!-- Grass -->
-        <rect y="200" width="400" height="80" fill="#a8c69a" opacity="0.6"/>
-
-        <!-- Cat (clickable) -->
-        <g id="sam-cat" data-name="cat" style="cursor: pointer;">
-          <ellipse cx="120" cy="180" rx="50" ry="35" fill="#d4a574"/>
-          <circle cx="100" cy="155" r="22" fill="#d4a574"/>
-          <polygon points="86,138 92,150 80,150" fill="#d4a574"/>
-          <polygon points="114,138 108,150 120,150" fill="#d4a574"/>
-          <circle cx="93" cy="155" r="2.5" fill="#3a342a"/>
-          <circle cx="107" cy="155" r="2.5" fill="#3a342a"/>
-          <path d="M 100 162 L 100 165 L 96 168 M 100 165 L 104 168" stroke="#3a342a" fill="none" stroke-width="1.2"/>
-          <line x1="80" y1="158" x2="70" y2="156" stroke="#3a342a" stroke-width="0.8"/>
-          <line x1="80" y1="160" x2="70" y2="161" stroke="#3a342a" stroke-width="0.8"/>
-          <line x1="120" y1="158" x2="130" y2="156" stroke="#3a342a" stroke-width="0.8"/>
-          <line x1="120" y1="160" x2="130" y2="161" stroke="#3a342a" stroke-width="0.8"/>
-        </g>
-
-        <!-- Tree -->
-        <g id="sam-tree" data-name="tree" style="cursor: pointer;">
-          <rect x="290" y="180" width="14" height="40" fill="#8b6f4a"/>
-          <circle cx="297" cy="170" r="35" fill="#7d9b6c"/>
-          <circle cx="280" cy="180" r="22" fill="#8aab78"/>
-          <circle cx="315" cy="180" r="20" fill="#8aab78"/>
-        </g>
-
-        <!-- Sun -->
-        <g id="sam-sun" data-name="sun" style="cursor: pointer;">
-          <circle cx="340" cy="50" r="22" fill="#f0c75e"/>
-          <line x1="340" y1="20" x2="340" y2="10" stroke="#f0c75e" stroke-width="2"/>
-          <line x1="340" y1="80" x2="340" y2="90" stroke="#f0c75e" stroke-width="2"/>
-          <line x1="310" y1="50" x2="300" y2="50" stroke="#f0c75e" stroke-width="2"/>
-          <line x1="370" y1="50" x2="380" y2="50" stroke="#f0c75e" stroke-width="2"/>
-        </g>
-
-        <!-- Mask overlay -->
-        <g id="sam-mask"></g>
-        <!-- Click marker -->
-        <g id="sam-click"></g>
-      </svg>
-    </div>
-
-    <p style="font-family: 'Caveat', cursive; font-size: 1.1rem; color: var(--accent-coral);">
-      點任何物體 → 看 SAM 「即時生成」對應 mask
-    </p>
-    <div id="sam-result" style="font-family: 'Fraunces', serif; font-size: 1.05rem; min-height: 1.5em;"></div>
-  </div>
-
-  <h4>SAM 2：升級到影片</h4>
-  <p>SAM 2 加了三個東西讓它能處理影片：</p>
-
-  <div class="map-grid" style="margin-top: 1rem;">
-    <div class="map-item">
-      <div class="num">+1</div>
-      <div class="title">Memory Encoder</div>
-      <div class="topics">把過去幀的特徵壓縮存起來</div>
-    </div>
-    <div class="map-item">
-      <div class="num">+2</div>
-      <div class="title">Memory Bank</div>
-      <div class="topics">存最近 N 幀的記憶</div>
-    </div>
-    <div class="map-item">
-      <div class="num">+3</div>
-      <div class="title">Memory Attention</div>
-      <div class="topics">當前幀去 attend 過去的記憶</div>
-    </div>
-  </div>
-
-  <p>效果：你只要在第一幀點一下物體，SAM 2 就能跨整段影片追蹤分割，即使物體被遮擋也能找回。Image encoder 換成 <span class="term">Hiera<span class="tooltip">Hierarchical Masked Autoencoder，更輕量、更快的階層 ViT</span></span>，更快也更小。</p>
-
-  <div class="homework">
-    <h4>📝 作業 4：玩 SAM 2</h4>
-    <p>裝 <code class="inline">segment-anything-2</code>，用一張你自己的照片：</p>
-    <ol>
-      <li>試三種提示方式：點、框、多點負樣本</li>
-      <li>比較 3 個輸出 mask 的差別</li>
-      <li>用一段短影片，在第一幀點一下，觀察追蹤結果</li>
-      <li>想一個 SAM 解決不了的分割任務（提示：什麼樣的「物體」邊界很模糊？）</li>
-    </ol>
-  </div>
-
-
-  <!-- ============= PART B: VLM ============= -->
-  <h3><span class="accent-mark">B.</span> VLM — 讓 LLM 長出眼睛</h3>
-
-  <div class="card tilted-r">
-    <span class="card-tag plum">核心問題</span>
-    <p>LLM 只懂 text token，視覺編碼器（ViT、CLIP）吐出的是 image embedding。這兩個是不同空間的向量，<strong>怎麼接？</strong></p>
-  </div>
-
-  <div class="lab">
-    <h4>實驗五：三種 VLM 設計切換</h4>
-    <p>下面三種設計各有取捨。點按鈕切換看圖。</p>
-
-    <div class="btn-group">
-      <button onclick="setVLM('llava')" id="vlm-llava" class="active">LLaVA (MLP)</button>
-      <button onclick="setVLM('qwen')" id="vlm-qwen">Qwen-VL (Resampler)</button>
-      <button onclick="setVLM('native')" id="vlm-native">GPT-4o (Native)</button>
-    </div>
-
-    <div id="vlm-diagram-container" style="margin-top: 1rem;"></div>
-
-    <div id="vlm-explanation" style="margin-top: 1rem;"></div>
-  </div>
-
-  <table>
-    <thead><tr><th>模式</th><th>代表</th><th>優點</th><th>缺點</th></tr></thead>
-    <tbody>
-      <tr><td>MLP 投影</td><td>LLaVA</td><td>簡單、易訓</td><td>視覺 token 多，吃 context</td></tr>
-      <tr><td>Cross-Attn Resampler</td><td>Qwen-VL, BLIP-2</td><td>token 數可控</td><td>訓練較複雜</td></tr>
-      <tr><td>原生統一</td><td>Gemini, GPT-4o</td><td>真正端到端</td><td>訓練成本爆炸</td></tr>
-    </tbody>
-  </table>
-
-  <h4>LLaVA 兩階段訓練</h4>
-  <ol>
-    <li><strong>Pre-training（對齊）</strong>：凍結 ViT 和 LLM，<span class="badge">只訓 MLP</span>，用大量「圖+短描述」配對</li>
-    <li><strong>Instruction tuning</strong>：解凍 LLM 和 MLP（ViT 仍凍結），用 GPT-4 生成的視覺指令資料微調</li>
-  </ol>
-  <p>關鍵洞察：這個 MLP 就是「<strong>翻譯器</strong>」，把視覺語言翻譯成 LLM 看得懂的語言。</p>
-
-  <div class="tldr">
-    <strong>VLM 演進方向</strong><br>
-    動態解析度（Qwen2-VL）→ 不再固定 224×224，原圖直接切 patch<br>
-    原生多模態（GPT-4o, Gemini）→ 從 pretrain 開始就把圖像 token 和文字 token 混合學
-  </div>
-
-  <div class="homework">
-    <h4>📝 作業 5：VLM 看圖表</h4>
-    <p>用 HuggingFace 載入 <code class="inline">llava-hf/llava-1.5-7b-hf</code>，餵它一張<strong>圖表</strong>（柱狀圖、散點圖、流程圖都可），問三個問題：</p>
-    <ol>
-      <li>描述這張圖的內容</li>
-      <li>找一個圖中具體的數字</li>
-      <li>從圖中推論一個結論</li>
-    </ol>
-    <p>接著回答：哪一題答得最好？最差？為什麼？要讓 VLM 更會看圖表，你會怎麼改進訓練資料？</p>
-  </div>
-
-</section>
-
-<!-- ============================================================== -->
-<!-- LESSON 3 : LLM EFFICIENCY -->
-<!-- ============================================================== -->
-<section id="lesson3" class="lesson">
-  <div class="lesson-header">
-    <div class="lesson-num">第三堂課</div>
-    <h2>LLM 的效率革命</h2>
-    <p style="font-family: 'Caveat', cursive; font-size: 1.3rem; color: var(--ink-soft);">
-      模型越來越大、context 越來越長，硬體跟不上。<br>架構創新都圍繞著「怎麼跑得動」。
-    </p>
-  </div>
-
-  <!-- ============= PART A: MoE ============= -->
-  <h3><span class="accent-mark">A.</span> MoE — 稀疏激活的專家系統</h3>
-
-  <div class="card tilted-l">
-    <span class="card-tag mustard">直覺</span>
-    <p>傳統 LLM：每個 token 都會經過全部參數。GPT-3 175B → 每生成一個 token，175B 參數全部算過一次。</p>
-    <p style="font-family: 'Caveat', cursive; font-size: 1.3rem; color: var(--accent-coral);">MoE 的想法：與其讓所有腦細胞都工作，不如只叫「相關的專家」上工。</p>
-    <p>每個 token 只啟動一小部分參數（Mixtral 8×7B：8 個專家中啟動 2 個），總參數 47B 但每個 token 只跑 13B 算力。</p>
-  </div>
-
-  <div class="lab">
-    <h4>實驗六：Token 路由模擬</h4>
-    <p>下面是模擬的 MoE 路由器。每個 token 會被 router 送到 2 個專家（top-2），不同顏色代表不同專家。觀察 router 自己學出的「分工」傾向。</p>
-
-    <div id="moe-tokens" class="token-row"></div>
-
-    <div class="btn-group">
-      <button onclick="rerouteMoE()">🎲 重新路由</button>
-      <button onclick="changeMoESentence()">🔄 換句子</button>
-    </div>
-
-    <div id="moe-stats" style="margin-top: 1rem; font-family: 'Fraunces', serif; font-size: 0.95rem; color: var(--ink-soft);"></div>
-    <p class="interactive-hint">真實的 router 會傾向「相似 token → 相同專家」，模型才能真正分工</p>
-  </div>
-
-  <div class="diagram">
-    <div class="diagram-title">Mixtral 8×7B 的 MoE Layer</div>
-    <svg width="100%" viewBox="0 0 700 320" style="max-width: 700px; display: block; margin: 0 auto;">
-      <!-- Token input -->
-      <rect class="stroke fill-paper" x="40" y="140" width="80" height="40" rx="2"/>
-      <text class="label" x="80" y="165" text-anchor="middle">token x</text>
-
-      <!-- Router -->
-      <g transform="translate(170 130)">
-        <rect class="stroke fill-coral" width="100" height="60" rx="3"/>
-        <text class="label" x="50" y="28" text-anchor="middle" fill="white">Router</text>
-        <text class="label-small" x="50" y="45" text-anchor="middle" fill="white">linear + softmax</text>
-      </g>
-      <text class="label-small" x="220" y="120" text-anchor="middle" fill="#e07a5f">挑 top-2 專家</text>
-
-      <!-- 8 experts -->
-      <g id="moe-experts">
-        <g transform="translate(330 30)">
-          <rect class="stroke fill-pink" width="60" height="35" rx="2" opacity="0.4"/>
-          <text class="label-small" x="30" y="22" text-anchor="middle">E0</text>
-        </g>
-        <g transform="translate(330 70)">
-          <rect class="stroke fill-pink" width="60" height="35" rx="2" opacity="0.4"/>
-          <text class="label-small" x="30" y="22" text-anchor="middle">E1</text>
-        </g>
-        <g transform="translate(330 110)">
-          <rect class="stroke fill-coral" width="60" height="35" rx="2"/>
-          <text class="label" x="30" y="22" text-anchor="middle" fill="white">E2 ✓</text>
-        </g>
-        <g transform="translate(330 150)">
-          <rect class="stroke fill-pink" width="60" height="35" rx="2" opacity="0.4"/>
-          <text class="label-small" x="30" y="22" text-anchor="middle">E3</text>
-        </g>
-        <g transform="translate(330 190)">
-          <rect class="stroke fill-pink" width="60" height="35" rx="2" opacity="0.4"/>
-          <text class="label-small" x="30" y="22" text-anchor="middle">E4</text>
-        </g>
-        <g transform="translate(330 230)">
-          <rect class="stroke fill-coral" width="60" height="35" rx="2"/>
-          <text class="label" x="30" y="22" text-anchor="middle" fill="white">E5 ✓</text>
-        </g>
-        <g transform="translate(330 270)">
-          <rect class="stroke fill-pink" width="60" height="35" rx="2" opacity="0.4"/>
-          <text class="label-small" x="30" y="22" text-anchor="middle">E6</text>
-        </g>
-        <g transform="translate(420 30)">
-          <rect class="stroke fill-pink" width="60" height="35" rx="2" opacity="0.4"/>
-          <text class="label-small" x="30" y="22" text-anchor="middle">E7</text>
-        </g>
-      </g>
-
-      <!-- 加權求和 -->
-      <g transform="translate(540 145)">
-        <circle class="stroke fill-mustard" cx="20" cy="20" r="22"/>
-        <text class="label" x="20" y="25" text-anchor="middle">+</text>
-      </g>
-      <text class="label-small" x="560" y="200" text-anchor="middle">加權求和</text>
-
-      <!-- Output -->
-      <rect class="stroke fill-paper" x="610" y="140" width="60" height="40" rx="2"/>
-      <text class="label" x="640" y="165" text-anchor="middle">output</text>
-
-      <!-- Lines -->
-      <path class="stroke" d="M 120 160 L 170 160"/>
-      <path class="stroke" d="M 270 145 L 330 130" stroke="#e07a5f"/>
-      <path class="stroke" d="M 270 175 L 330 245" stroke="#e07a5f"/>
-      <path class="stroke" d="M 390 130 Q 470 140 540 160" stroke="#e07a5f"/>
-      <path class="stroke" d="M 390 247 Q 470 200 540 175" stroke="#e07a5f"/>
-      <path class="stroke" d="M 580 165 L 610 160"/>
-
-      <!-- Side stat -->
-      <g transform="translate(20 30)">
-        <rect class="stroke fill-paper" width="160" height="80" rx="3"/>
-        <text class="label-small" x="80" y="20" text-anchor="middle" fill="#e07a5f">Mixtral 8×7B</text>
-        <text class="label-small" x="80" y="38" text-anchor="middle">總參數 47B</text>
-        <text class="label-small" x="80" y="54" text-anchor="middle">活化參數 13B</text>
-        <text class="label-small" x="80" y="70" text-anchor="middle">每 token 跑 2 個專家</text>
-      </g>
-    </svg>
-  </div>
-
-  <h4>三大挑戰</h4>
-  <table>
-    <tbody>
-      <tr><td><strong>負載均衡</strong></td><td>router 老送同一專家，其他學不到。解法：auxiliary loss 強迫平均</td></tr>
-      <tr><td><strong>記憶體成本</strong></td><td>8 個專家都要放 VRAM。Mixtral 推理至少 90GB</td></tr>
-      <tr><td><strong>通訊成本</strong></td><td>分散式訓練時 token 要 route 到不同 GPU，all-to-all 很貴</td></tr>
-    </tbody>
-  </table>
-
-  <p>為什麼工業界這麼愛 MoE？因為它讓你<strong>繞過 Chinchilla 瓶頸</strong>：在固定推理算力下，可以塞更多總知識。<span class="badge">GPT-4 (傳聞)</span> <span class="badge">DeepSeek V3</span> <span class="badge">Grok</span> <span class="badge">DBRX</span> 全是 MoE。</p>
-
-  <div class="homework">
-    <h4>📝 作業 6：寫一個 MoE Router</h4>
-    <p>用 PyTorch 實作（不用真的訓）：</p>
-<pre>class SimpleMoE(nn.Module):
-    def __init__(self, dim, num_experts=8, top_k=2):
-        # TODO: 實作這個
-        pass
-
-    def forward(self, x):
-        # 1. 算 router logits
-        # 2. 取 top-k
-        # 3. 跑 top-k 個 experts
-        # 4. 加權求和
-        return output</pre>
-    <p>要求：寫出完整可跑的 forward；算出當 dim=512, num_experts=8, top_k=2, batch=4, seq=128 時，這個 layer 有多少參數？實際 FLOPs 多少？</p>
-  </div>
-
-
-  <!-- ============= PART B: Mamba ============= -->
-  <h3><span class="accent-mark">B.</span> Mamba / SSM — 挑戰 Transformer 的線性架構</h3>
-
-  <div class="card">
-    <span class="card-tag blue">Transformer 的痛點</span>
-    <p>Self-attention 計算量 O(n²)，記憶體也 O(n²)。處理 100k token 時，FLOPs 變天文數字、KV cache 吃光顯存。</p>
-    <p>我們需要一個<strong>線性複雜度</strong>但<strong>記得長期依賴</strong>的架構。</p>
-  </div>
-
-  <div class="lab">
-    <h4>實驗七：複雜度對比</h4>
-    <p>拖動 sequence length，看看 Transformer vs Mamba 的計算量怎麼變。</p>
-
-    <div style="display: flex; gap: 2rem; align-items: center; flex-wrap: wrap;">
-      <div style="flex: 1; min-width: 300px;">
-        <div class="slider-row">
-          <span class="slider-label">序列長度</span>
-          <input type="range" id="seq-len-slider" min="100" max="100000" value="2000" step="100">
-          <span class="slider-value" id="seq-len-value">2000</span>
-        </div>
-
-        <table style="margin-top: 1rem;">
-          <thead><tr><th></th><th>Transformer</th><th>Mamba</th></tr></thead>
-          <tbody>
-            <tr><td>FLOPs (相對)</td><td id="tf-flops">4M</td><td id="mb-flops">2K</td></tr>
-            <tr><td>KV cache / state</td><td id="tf-mem">2K</td><td id="mb-mem">固定</td></tr>
-            <tr><td>推理時延</td><td id="tf-lat">慢</td><td id="mb-lat">線性</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div>
-        <svg id="complexity-chart" width="320" height="220"></svg>
-      </div>
-    </div>
-  </div>
-
-  <h4>State Space Model 的根</h4>
-  <p>控制理論的老朋友，連續時間動力系統：</p>
-  <div class="math">h'(t) = A·h(t) + B·x(t),&nbsp;&nbsp; y(t) = C·h(t)</div>
-
-  <p>離散化後變成：</p>
-  <div class="math">h<sub>t</sub> = Ā·h<sub>t-1</sub> + B̄·x<sub>t</sub>,&nbsp;&nbsp; y<sub>t</sub> = C·h<sub>t</sub></div>
-
-  <p>這就是一個 RNN！但因為 Ā, B̄, C 是「結構化」的，可以等效轉成 convolution，<strong>訓練時平行算（像 CNN），推理時順序算（像 RNN）</strong>。</p>
-
-  <h4>Mamba 的關鍵突破：Selective Scan</h4>
-  <div class="highlight-box">
-    <span class="icon">★</span> S4 的問題：Ā, B̄ 是固定的，模型「記性平均」，不會主動「忘記不重要的東西」。<br>
-    <strong>Mamba（S6）的修正</strong>：讓 B̄, C, Δ 變成輸入 x<sub>t</sub> 的函數。<br>
-    每個 token 走過時，模型根據自己內容決定：要不要記、要不要忘、要不要 reset state。
-  </div>
-
-  <div class="vs">
-    <div class="vs-card" style="border-color: var(--accent-blue);">
-      <h4 style="color: var(--accent-blue);">Transformer</h4>
-      <ul>
-        <li>O(n²) 時間 / 記憶體</li>
-        <li>KV cache 隨 n 增長</li>
-        <li>檢索精度 ★★★★★</li>
-        <li>已經被 scale 到極致</li>
-      </ul>
-    </div>
-    <div class="vs-divider">vs</div>
-    <div class="vs-card" style="border-color: var(--accent-coral);">
-      <h4 style="color: var(--accent-coral);">Mamba</h4>
-      <ul>
-        <li>O(n) 時間 / 記憶體</li>
-        <li>State 大小固定</li>
-        <li>檢索精度 ★★★</li>
-        <li>長文本超強</li>
-      </ul>
-    </div>
-  </div>
-
-  <p>現況：純 Mamba 在「需要精確檢索特定 token」的任務仍輸 Transformer。<strong>主流走 Hybrid</strong>（80% Mamba + 20% Attention layer），如 <span class="badge">Jamba</span>、<span class="badge">Mamba-2</span>、<span class="badge">Falcon-Mamba</span>。</p>
-
-  <div class="homework">
-    <h4>📝 作業 7：Transformer vs Mamba</h4>
-    <p>畫一張<strong>對比圖</strong>，比較 Transformer 和 Mamba 處理長度 1k、10k、100k token 時：</p>
-    <ol>
-      <li>FLOPs 增長曲線</li>
-      <li>記憶體需求曲線</li>
-      <li>推理時延曲線（KV cache vs constant state）</li>
-    </ol>
-    <p>用紙筆或 matplotlib 都行，估算即可。並寫 200 字解釋為什麼 Mamba 還沒完全取代 Transformer。</p>
-  </div>
-
-
-  <!-- ============= PART C: RoPE & FlashAttention ============= -->
-  <h3><span class="accent-mark">C.</span> RoPE & FlashAttention — 長文本的兩大支柱</h3>
-
-  <div class="card tilted-r">
-    <span class="card-tag plum">為什麼放一起？</span>
-    <p>Llama 3 能處理 128k context，靠的不只是「架構好」。<strong>RoPE 解決位置怎麼編到很長，FlashAttention 解決計算怎麼跑得動。</strong>兩者缺一不可。</p>
-  </div>
-
-  <h4>RoPE：把位置變成旋轉</h4>
-
-  <div class="lab">
-    <h4>實驗八：RoPE 視覺化</h4>
-    <p>RoPE 把每個 token 的 query 向量切成 2 維一組，每組視為複平面上的點。位置 m 的 token 把它的 query <strong>旋轉 mθ 角度</strong>。下面是位置 0 到 10 的旋轉軌跡。</p>
-
-    <div style="display: flex; gap: 2rem; align-items: center; flex-wrap: wrap;">
-      <svg id="rope-svg" width="280" height="280" style="border: 2px solid var(--line); background: var(--paper);"></svg>
-      <div style="flex: 1; min-width: 250px;">
-        <div class="slider-row">
-          <span class="slider-label">位置 m</span>
-          <input type="range" id="rope-pos" min="0" max="20" value="0">
-          <span class="slider-value" id="rope-pos-value">0</span>
-        </div>
-        <div class="slider-row">
-          <span class="slider-label">頻率 θ</span>
-          <input type="range" id="rope-freq" min="1" max="20" value="3" step="0.5">
-          <span class="slider-value" id="rope-freq-value">3</span>
-        </div>
-        <p style="font-family: 'Caveat', cursive; font-size: 1.1rem; color: var(--ink-soft); margin-top: 1rem;">
-          觀察：q<sub>m</sub> · k<sub>n</sub> 只依賴 (n-m)，不依賴絕對位置！<br>
-          → 位置 0 的 q 和位置 5 的 k 內積，跟位置 100 的 q 和位置 105 的 k 內積一樣。
-        </p>
-      </div>
-    </div>
-  </div>
-
-  <p>關鍵性質：<span class="term">外推到超長<span class="tooltip">用 NTK scaling、YaRN 等技巧調整 base frequency，同一個訓在 4k 的模型可以推到 128k+ 不崩</span></span>。Llama, Mistral, Qwen, GPT-NeoX 全都用 RoPE。</p>
-
-  <h4>FlashAttention：IO-Aware 的注意力</h4>
-
-  <div class="card">
-    <span class="card-tag coral">痛點</span>
-    <p>標準 attention 算法把 n×n 的 attention matrix 寫入 GPU 主記憶體（HBM），讀寫量爆炸。當 n=8192，這個矩陣是 256MB 等級。</p>
-  </div>
-
-  <div class="diagram">
-    <div class="diagram-title">GPU 記憶體階層（為什麼 FlashAttention 重要）</div>
-    <svg width="100%" viewBox="0 0 700 280" style="max-width: 700px; display: block; margin: 0 auto;">
-      <!-- HBM (big, slow) -->
-      <rect class="stroke fill-pink" x="40" y="40" width="200" height="200" rx="3"/>
-      <text class="label" x="140" y="70" text-anchor="middle">HBM</text>
-      <text class="label-small" x="140" y="92" text-anchor="middle">40 GB</text>
-      <text class="label-small" x="140" y="110" text-anchor="middle">慢 · 1.5 TB/s</text>
-      <text class="label-small" x="140" y="200" text-anchor="middle" fill="#e07a5f">標準 attention</text>
-      <text class="label-small" x="140" y="218" text-anchor="middle" fill="#e07a5f">在這裡操作 ✗</text>
-
-      <!-- SRAM (small, fast) -->
-      <rect class="stroke fill-coral" x="320" y="100" width="120" height="80" rx="3"/>
-      <text class="label" x="380" y="130" text-anchor="middle" fill="white">SRAM</text>
-      <text class="label-small" x="380" y="148" text-anchor="middle" fill="white">~20 MB</text>
-      <text class="label-small" x="380" y="165" text-anchor="middle" fill="white">超快 · 19 TB/s</text>
-
-      <!-- Tile -->
-      <g transform="translate(320 220)">
-        <rect class="stroke fill-mustard" width="20" height="20" rx="1"/>
-        <rect class="stroke fill-mustard" width="20" height="20" rx="1" transform="translate(22 0)"/>
-        <rect class="stroke fill-mustard" width="20" height="20" rx="1" transform="translate(0 22)"/>
-        <rect class="stroke fill-mustard" width="20" height="20" rx="1" transform="translate(22 22)"/>
-        <text class="label-small" x="120" y="20">tile (一次處理一塊)</text>
-        <text class="label-small" x="120" y="36">→ 全程在 SRAM 完成</text>
-      </g>
-
-      <!-- arrow between -->
-      <path class="stroke" d="M 240 140 L 320 140"/>
-      <text class="label-small" x="280" y="130" text-anchor="middle">慢通訊</text>
-
-      <!-- FlashAttention badge -->
-      <g transform="translate(490 130)">
-        <rect class="stroke fill-sage" width="160" height="60" rx="3"/>
-        <text class="label" x="80" y="22" text-anchor="middle" fill="white">FlashAttention</text>
-        <text class="label-small" x="80" y="40" text-anchor="middle" fill="white">tiling + online softmax</text>
-        <text class="label-small" x="80" y="52" text-anchor="middle" fill="white">N×N 矩陣不寫回 HBM</text>
-      </g>
-      <path class="stroke" d="M 380 100 Q 460 80 490 130"/>
-    </svg>
-  </div>
-
-  <h4>關鍵 trick：Online Softmax</h4>
-  <p>但 softmax 需要全部值才能歸一化怎麼辦？用 online softmax：</p>
-  <ul>
-    <li>算第一塊時，記錄當前的 max 和 sum</li>
-    <li>算第二塊時，用新的 max 重新調整前面的結果</li>
-  </ul>
-  <p>數學上等價於完整 attention（<span class="term">exact<span class="tooltip">不是近似，結果跟標準 attention 完全一樣</span></span>，不是近似），但速度快 2–4×、記憶體從 O(n²) 降到 O(n)。</p>
-
-  <div class="tldr">
-    <strong>FlashAttention 影響</strong><br>
-    訓練 GPT-2 快 7.6 倍，讓 16k–64k context 訓練變可行。現在所有主流框架都內建。
-  </div>
-
-  <div class="homework">
-    <h4>📝 作業 8：FlashAttention pseudocode</h4>
-    <p>讀 FlashAttention 論文 Algorithm 1（forward pass，約 20 行 pseudocode）：</p>
-    <ol>
-      <li>用 numpy 實作一個「不管效率、但邏輯正確」的 tiled attention</li>
-      <li>跟 <code class="inline">torch.nn.functional.scaled_dot_product_attention</code> 的結果比對誤差（&lt; 1e-5 才算過）</li>
-      <li>用 50 字解釋：為什麼這個演算法能省記憶體？</li>
-    </ol>
-  </div>
-
-</section>
-
-<!-- ============================================================== -->
-<!-- LESSON 4 : AUDIO + GLOBAL VIEW -->
-<!-- ============================================================== -->
-<section id="lesson4" class="lesson">
-  <div class="lesson-header">
-    <div class="lesson-num">第四堂課</div>
-    <h2>聲音的世界 + 全局視野</h2>
-    <p style="font-family: 'Caveat', cursive; font-size: 1.3rem; color: var(--ink-soft);">
-      從 Whisper 到 GPT-4o，從 Scaling Law 到 Multimodality，<br>把所有東西串起來看大局。
-    </p>
-  </div>
-
-  <!-- ============= PART A: Whisper ============= -->
-  <h3><span class="accent-mark">A.</span> Whisper — ASR 的業界標準</h3>
-
-  <div class="card tilted-l">
-    <span class="card-tag mustard">為什麼這麼強？</span>
-    <p>不是因為架構創新，而是因為<strong>訓練資料規模 + 弱監督</strong>。OpenAI 從網路爬了 68 萬小時帶字幕的音訊（podcast、YouTube、有聲書），不做嚴格清洗，直接拿來訓。</p>
-    <blockquote>「在足夠大的弱監督資料上，模型學會了對標籤雜訊的魯棒性。」這也是當代深度學習的核心信條。</blockquote>
-  </div>
-
-  <div class="diagram">
-    <div class="diagram-title">Whisper 架構：標準 Encoder–Decoder Transformer</div>
-    <svg width="100%" viewBox="0 0 700 280" style="max-width: 700px; display: block; margin: 0 auto;">
-      <!-- Audio waveform -->
-      <g transform="translate(20 110)">
-        <path class="stroke" d="M 0 30 Q 5 10 10 30 Q 15 50 20 30 Q 25 5 30 30 Q 35 50 40 30 Q 45 15 50 30 Q 55 45 60 30 Q 65 20 70 30 Q 75 40 80 30"/>
-        <text class="label-small" x="40" y="65" text-anchor="middle">audio (30s)</text>
-      </g>
-
-      <!-- Mel spec -->
-      <g transform="translate(120 90)">
-        <rect class="stroke fill-mustard" width="80" height="60" rx="2"/>
-        <line x1="0" y1="15" x2="80" y2="15" class="stroke" stroke-width="0.5" opacity="0.5"/>
-        <line x1="0" y1="30" x2="80" y2="30" class="stroke" stroke-width="0.5" opacity="0.5"/>
-        <line x1="0" y1="45" x2="80" y2="45" class="stroke" stroke-width="0.5" opacity="0.5"/>
-        <line x1="20" y1="0" x2="20" y2="60" class="stroke" stroke-width="0.5" opacity="0.5"/>
-        <line x1="40" y1="0" x2="40" y2="60" class="stroke" stroke-width="0.5" opacity="0.5"/>
-        <line x1="60" y1="0" x2="60" y2="60" class="stroke" stroke-width="0.5" opacity="0.5"/>
-        <text class="label-small" x="40" y="75" text-anchor="middle">log-Mel</text>
-      </g>
-
-      <!-- Encoder -->
-      <g transform="translate(230 80)">
-        <rect class="stroke fill-blue" width="120" height="80" rx="3"/>
-        <text class="label" x="60" y="35" text-anchor="middle" fill="white">Audio Encoder</text>
-        <text class="label-small" x="60" y="55" text-anchor="middle" fill="white">Transformer 12-32 層</text>
-      </g>
-
-      <!-- Decoder -->
-      <g transform="translate(380 80)">
-        <rect class="stroke fill-coral" width="120" height="80" rx="3"/>
-        <text class="label" x="60" y="35" text-anchor="middle" fill="white">Text Decoder</text>
-        <text class="label-small" x="60" y="55" text-anchor="middle" fill="white">cross-attend audio</text>
-      </g>
-
-      <!-- Output -->
-      <g transform="translate(530 90)">
-        <rect class="stroke fill-paper" width="150" height="60" rx="2"/>
-        <text class="label-small" x="75" y="22" text-anchor="middle" font-family="Courier New">⟨en⟩⟨transcribe⟩</text>
-        <text class="label-small" x="75" y="38" text-anchor="middle" font-family="Courier New">"Hello world..."</text>
-      </g>
-
-      <!-- Special tokens row -->
-      <g transform="translate(120 200)">
-        <rect class="stroke fill-paper" width="560" height="60" rx="3"/>
-        <text class="label-small" x="280" y="20" text-anchor="middle" fill="#e07a5f">神來一筆：用 special token 統一多任務</text>
-        <text class="label-small" x="80" y="40" text-anchor="middle" font-family="Courier New" fill="#3a342a">⟨en⟩⟨transcribe⟩</text>
-        <text class="label-small" x="80" y="52" text-anchor="middle">→ 英文轉寫</text>
-        <text class="label-small" x="280" y="40" text-anchor="middle" font-family="Courier New" fill="#3a342a">⟨ja⟩⟨translate⟩</text>
-        <text class="label-small" x="280" y="52" text-anchor="middle">→ 日→英 翻譯</text>
-        <text class="label-small" x="480" y="40" text-anchor="middle" font-family="Courier New" fill="#3a342a">(no lang)</text>
-        <text class="label-small" x="480" y="52" text-anchor="middle">→ 先做語言識別</text>
-      </g>
-
-      <!-- Arrows -->
-      <path class="stroke" d="M 100 140 L 120 120"/>
-      <path class="stroke" d="M 200 120 L 230 120"/>
-      <path class="stroke" d="M 350 120 L 380 120"/>
-      <path class="stroke" d="M 500 120 L 530 120"/>
-    </svg>
-  </div>
-
-  <p><strong>一個模型，一套架構，做完語言偵測、轉寫、翻譯、時間戳預測。</strong>這就是 Whisper 設計的優雅。</p>
-
-  <p>限制：只能 30 秒一段（用 sliding window 處理長音訊）、不知道情緒、不知道誰在說、即時延遲較高。</p>
-
-
-  <!-- ============= PART B: SeamlessM4T ============= -->
-  <h3><span class="accent-mark">B.</span> SeamlessM4T — 統一語音與翻譯</h3>
-
-  <div class="card">
-    <span class="card-tag plum">Babel Fish</span>
-    <p>Meta 想做出「Babel Fish」：任何語言對任何語言，文字↔語音任意組合。一個模型搞定 5 種任務：</p>
-    <ul>
-      <li>ASR（語音轉文字）</li>
-      <li>S2TT（語音 → 文字翻譯）</li>
-      <li>T2TT（文字 → 文字翻譯）</li>
-      <li>T2ST（文字 → 語音翻譯）</li>
-      <li>S2ST（語音 → 語音翻譯）</li>
-    </ul>
-  </div>
-
-  <div class="diagram">
-    <div class="diagram-title">UnitY 架構：所有模態共用同一個語意空間</div>
-    <svg width="100%" viewBox="0 0 700 320" style="max-width: 700px; display: block; margin: 0 auto;">
-      <!-- Speech encoder -->
-      <g transform="translate(40 30)">
-        <rect class="stroke fill-blue" width="130" height="50" rx="3"/>
-        <text class="label" x="65" y="22" text-anchor="middle" fill="white">w2v-BERT 2.0</text>
-        <text class="label-small" x="65" y="38" text-anchor="middle" fill="white">Speech Encoder</text>
-      </g>
-      <text class="label-small" x="105" y="100" text-anchor="middle">Speech in</text>
-
-      <!-- Text encoder -->
-      <g transform="translate(40 130)">
-        <rect class="stroke fill-sage" width="130" height="50" rx="3"/>
-        <text class="label" x="65" y="22" text-anchor="middle" fill="white">NLLB</text>
-        <text class="label-small" x="65" y="38" text-anchor="middle" fill="white">Text Encoder</text>
-      </g>
-      <text class="label-small" x="105" y="200" text-anchor="middle">Text in</text>
-
-      <!-- Shared semantic space -->
-      <g transform="translate(220 70)">
-        <rect class="stroke fill-mustard" width="120" height="100" rx="3" stroke-dasharray="4 3"/>
-        <text class="label" x="60" y="40" text-anchor="middle">Shared</text>
-        <text class="label" x="60" y="58" text-anchor="middle">Semantic</text>
-        <text class="label" x="60" y="76" text-anchor="middle">Space</text>
-      </g>
-
-      <!-- Shared decoder -->
-      <g transform="translate(390 95)">
-        <rect class="stroke fill-coral" width="130" height="50" rx="3"/>
-        <text class="label" x="65" y="22" text-anchor="middle" fill="white">Shared Decoder</text>
-        <text class="label-small" x="65" y="38" text-anchor="middle" fill="white">(NLLB-based)</text>
-      </g>
-
-      <!-- Text out -->
-      <g transform="translate(560 50)">
-        <rect class="stroke fill-paper" width="100" height="40" rx="2"/>
-        <text class="label" x="50" y="25" text-anchor="middle">Text out</text>
-      </g>
-
-      <!-- T2U + HiFi-GAN -->
-      <g transform="translate(560 110)">
-        <rect class="stroke fill-pink" width="100" height="40" rx="2"/>
-        <text class="label-small" x="50" y="18" text-anchor="middle">T2U Decoder</text>
-        <text class="label-small" x="50" y="32" text-anchor="middle">+ HiFi-GAN</text>
-      </g>
-
-      <!-- Speech out -->
-      <g transform="translate(560 170)">
-        <rect class="stroke fill-paper" width="100" height="40" rx="2"/>
-        <text class="label" x="50" y="25" text-anchor="middle">Speech out</text>
-      </g>
-
-      <!-- Arrows -->
-      <path class="stroke" d="M 170 55 L 220 100"/>
-      <path class="stroke" d="M 170 155 L 220 140"/>
-      <path class="stroke" d="M 340 120 L 390 120"/>
-      <path class="stroke" d="M 520 110 L 560 70"/>
-      <path class="stroke" d="M 520 130 L 560 130"/>
-      <path class="stroke" d="M 660 130 L 660 170"/>
-
-      <!-- Note -->
-      <text class="label-small" x="350" y="240" text-anchor="middle" fill="#e07a5f">關鍵：兩個 encoder 對齊到同一個語意空間</text>
-      <text class="label-small" x="350" y="258" text-anchor="middle" fill="#e07a5f">下游只是不同的 decoder head</text>
-    </svg>
-  </div>
-
-
-  <!-- ============= PART C: Audio-LLM ============= -->
-  <h3><span class="accent-mark">C.</span> Audio-LLM — GPT-4o 的「直接聽」</h3>
-
-  <div class="vs">
-    <div class="vs-card" style="border-color: var(--ink-soft);">
-      <h4 style="color: var(--ink-soft); margin-top: 0;">舊：Voice Mode 1.0</h4>
-      <p style="font-family: 'Courier New', monospace; font-size: 0.85rem; line-height: 1.8;">Audio → Whisper → Text → GPT-4 → Text → TTS → Audio</p>
-      <ul style="font-size: 0.9rem;">
-        <li>延遲 2.8–5.4 秒</li>
-        <li>中間轉文字會丟情緒、語氣</li>
-        <li>聽不到笑聲、多人對話</li>
-      </ul>
-    </div>
-    <div class="vs-divider">⟹</div>
-    <div class="vs-card" style="border-color: var(--accent-coral);">
-      <h4 style="color: var(--accent-coral); margin-top: 0;">新：GPT-4o</h4>
-      <p style="font-family: 'Courier New', monospace; font-size: 0.85rem; line-height: 1.8;">Audio + Image + Text → 同一個 Transformer → Audio + Text</p>
-      <ul style="font-size: 0.9rem;">
-        <li>延遲 232–320 ms（人類對話速度）</li>
-        <li>聽得出情緒、能唱、能笑</li>
-        <li>同時看螢幕、聽聲音、回應</li>
-      </ul>
-    </div>
-  </div>
-
-  <p>開源社群正在追趕：<span class="badge">Mini-Omni</span> 用 Whisper encoder + LLM；<span class="badge">Qwen2-Audio</span> 直接把 audio token interleave 進 LLM。還在快速演進中。</p>
-
-
-  <!-- ============= PART D: Chirp 3 ============= -->
-  <h3><span class="accent-mark">D.</span> Google Chirp 3</h3>
-
-  <div class="card tilted-r">
-    <span class="card-tag sage">Google 路線</span>
-    <p>Google 押注 <span class="term">USM (Universal Speech Model)<span class="tooltip">2B 參數，用 1000 萬+ 小時無標註音訊 self-supervised pretrain</span></span>。</p>
-    <ul>
-      <li>2B 參數（相對小）</li>
-      <li>Self-supervised pretrain：千萬小時無標註音訊 + 280 億句文字（100+ 語言）</li>
-      <li>小資料 fine-tune 到具體語言/場景</li>
-    </ul>
-  </div>
-
-  <p>Chirp 3 特色：比前代更準更快、內建 speaker diarization（誰在說）、自動語言偵測、內建去噪。Chirp 3 HD voices 支援 31 種語言、248 種聲線的 TTS。</p>
-
-  <h4>三家路線比較</h4>
-  <table>
-    <thead><tr><th>公司</th><th>核心模型</th><th>哲學</th></tr></thead>
-    <tbody>
-      <tr><td>OpenAI</td><td>Whisper + GPT-4o</td><td>大規模弱監督；端到端 audio-LLM</td></tr>
-      <tr><td>Meta</td><td>SeamlessM4T</td><td>統一架構，多任務多模態</td></tr>
-      <tr><td>Google</td><td>Chirp 3 / USM</td><td>Self-supervised pretrain，小資料 fine-tune</td></tr>
-    </tbody>
-  </table>
-
-
-  <!-- ============= PART E: Scaling Law ============= -->
-  <h3><span class="accent-mark">E.</span> Scaling Law — 為什麼變大就會變聰明</h3>
-
-  <div class="lab">
-    <h4>實驗九：Scaling Law 互動</h4>
-    <p>OpenAI（Kaplan 2020）發現：test loss 跟「參數量、資料量、算力」的對數，是一條漂亮的直線。拖動下面看效果。</p>
-
-    <div style="display: flex; gap: 2rem; align-items: center; flex-wrap: wrap;">
-      <svg id="scaling-chart" width="320" height="240" style="border: 2px solid var(--line); background: var(--paper);"></svg>
-      <div style="flex: 1; min-width: 250px;">
-        <div class="slider-row">
-          <span class="slider-label">參數 N</span>
-          <input type="range" id="scaling-n" min="1" max="11" value="5" step="0.1">
-          <span class="slider-value" id="scaling-n-value">10⁵</span>
-        </div>
-        <div class="slider-row">
-          <span class="slider-label">資料 D</span>
-          <input type="range" id="scaling-d" min="1" max="13" value="6" step="0.1">
-          <span class="slider-value" id="scaling-d-value">10⁶</span>
-        </div>
-        <p style="font-family: 'Caveat', cursive; font-size: 1.1rem; color: var(--ink-soft);">
-          Loss = <span id="scaling-loss" style="color: var(--accent-coral); font-weight: bold;">3.2</span><br>
-          Token/參數比 = <span id="scaling-ratio" style="color: var(--accent-coral); font-weight: bold;">10</span>
-        </p>
-        <p style="font-size: 0.9rem; color: var(--ink-soft); margin-top: 0.5rem;">
-          Chinchilla 結論：每參數約配 <strong>20 token</strong>。<br>
-          Llama 3 推到 <strong>1875 token/參數</strong>（overtraining）<br>
-          因為訓練成本高一次，<strong>推理省一輩子</strong>。
-        </p>
-      </div>
-    </div>
-  </div>
-
-  <div class="math">L(N, D) = a·N<sup>-α</sup> + b·D<sup>-β</sup> + L<sub>∞</sub></div>
-
-  <h4>三個演進階段</h4>
-  <table>
-    <thead><tr><th>年份</th><th>關鍵發現</th></tr></thead>
-    <tbody>
-      <tr><td>Kaplan 2020</td><td>N、D、C 三量同時加大，loss 必降。N<sub>opt</sub> ∝ C<sup>0.73</sup>，D<sub>opt</sub> ∝ C<sup>0.27</sup>。GPT-3 走這條路</td></tr>
-      <tr><td>Chinchilla 2022</td><td>修正 Kaplan 的 bias：實際上 N、D 應該<strong>等比例</strong>增長。每參數約配 20 token。Chinchilla 70B 完勝 GPT-3 175B</td></tr>
-      <tr><td>Llama 路線（2023+）</td><td>推理省比訓練省重要 → overtraining。Llama 3-8B 訓 15T token（每參數 1875 token）</td></tr>
-    </tbody>
-  </table>
-
-  <div class="tldr">
-    <strong>Scaling Law 的「魔法」</strong><br>
-    它告訴我們：智慧可能不是某個聰明的架構技巧，而是「足夠大、足夠多樣的計算」必然湧現的東西。<br>
-    這是為什麼 Transformer 看起來這麼簡單，卻能 scale 到 GPT-4 等級。
-  </div>
-
-
-  <!-- ============= PART F: Multimodality ============= -->
-  <h3><span class="accent-mark">F.</span> Multimodality — 把眼睛、耳朵掛到大腦上</h3>
-
-  <h4>三代多模態的演進</h4>
-
-  <div class="diagram">
-    <svg width="100%" viewBox="0 0 800 360" style="max-width: 800px; display: block; margin: 0 auto;">
-      <!-- Gen 1: Cascade -->
-      <g transform="translate(0 30)">
-        <text class="label" x="20" y="0" fill="#e07a5f">第一代 · Cascade（接龍）</text>
-        <g transform="translate(20 20)">
-          <rect class="stroke fill-paper" x="0" y="0" width="60" height="25" rx="2"/>
-          <text class="label-small" x="30" y="17" text-anchor="middle">Image</text>
-
-          <rect class="stroke fill-blue" x="80" y="0" width="60" height="25" rx="2"/>
-          <text class="label-small" x="110" y="17" text-anchor="middle" fill="white">CLIP</text>
-
-          <rect class="stroke fill-paper" x="160" y="0" width="60" height="25" rx="2"/>
-          <text class="label-small" x="190" y="17" text-anchor="middle">caption</text>
-
-          <rect class="stroke fill-coral" x="240" y="0" width="60" height="25" rx="2"/>
-          <text class="label-small" x="270" y="17" text-anchor="middle" fill="white">GPT-4</text>
-
-          <rect class="stroke fill-paper" x="320" y="0" width="60" height="25" rx="2"/>
-          <text class="label-small" x="350" y="17" text-anchor="middle">answer</text>
-
-          <line x1="60" y1="12" x2="80" y2="12" class="stroke"/>
-          <line x1="140" y1="12" x2="160" y2="12" class="stroke"/>
-          <line x1="220" y1="12" x2="240" y2="12" class="stroke"/>
-          <line x1="300" y1="12" x2="320" y2="12" class="stroke"/>
-        </g>
-        <text class="label-small" x="430" y="35" fill="#6b5d4a">每一步丟資訊，延遲高</text>
-      </g>
-
-      <!-- Gen 2: Bolted-on -->
-      <g transform="translate(0 130)">
-        <text class="label" x="20" y="0" fill="#e07a5f">第二代 · Bolted-on（外掛編碼器）</text>
-        <g transform="translate(20 20)">
-          <rect class="stroke fill-paper" x="0" y="0" width="60" height="25" rx="2"/>
-          <text class="label-small" x="30" y="17" text-anchor="middle">Image</text>
-
-          <rect class="stroke fill-blue" x="80" y="0" width="60" height="25" rx="2"/>
-          <text class="label-small" x="110" y="17" text-anchor="middle" fill="white">ViT</text>
-
-          <rect class="stroke fill-mustard" x="160" y="0" width="80" height="25" rx="2"/>
-          <text class="label-small" x="200" y="17" text-anchor="middle">MLP projector</text>
-
-          <rect class="stroke fill-coral" x="260" y="-10" width="120" height="45" rx="3"/>
-          <text class="label" x="320" y="10" text-anchor="middle" fill="white">LLM</text>
-          <text class="label-small" x="320" y="25" text-anchor="middle" fill="white">image+text tokens</text>
-
-          <line x1="60" y1="12" x2="80" y2="12" class="stroke"/>
-          <line x1="140" y1="12" x2="160" y2="12" class="stroke"/>
-          <line x1="240" y1="12" x2="260" y2="12" class="stroke"/>
-        </g>
-        <text class="label-small" x="430" y="35" fill="#6b5d4a">主流路線（LLaVA, Qwen-VL）</text>
-      </g>
-
-      <!-- Gen 3: Native -->
-      <g transform="translate(0 230)">
-        <text class="label" x="20" y="0" fill="#e07a5f">第三代 · Native（原生統一）</text>
-        <g transform="translate(20 20)">
-          <rect class="stroke fill-paper" x="0" y="-10" width="60" height="25" rx="2"/>
-          <text class="label-small" x="30" y="7" text-anchor="middle">Image</text>
-          <rect class="stroke fill-paper" x="0" y="20" width="60" height="25" rx="2"/>
-          <text class="label-small" x="30" y="37" text-anchor="middle">Audio</text>
-          <rect class="stroke fill-paper" x="0" y="50" width="60" height="25" rx="2"/>
-          <text class="label-small" x="30" y="67" text-anchor="middle">Text</text>
-
-          <rect class="stroke fill-coral" x="120" y="0" width="200" height="65" rx="3"/>
-          <text class="label" x="220" y="25" text-anchor="middle" fill="white">Single Transformer</text>
-          <text class="label-small" x="220" y="42" text-anchor="middle" fill="white">all modalities as tokens</text>
-          <text class="label-small" x="220" y="56" text-anchor="middle" fill="white">trained end-to-end</text>
-
-          <line x1="60" y1="2" x2="120" y2="20" class="stroke"/>
-          <line x1="60" y1="32" x2="120" y2="32" class="stroke"/>
-          <line x1="60" y1="62" x2="120" y2="45" class="stroke"/>
-
-          <rect class="stroke fill-paper" x="350" y="20" width="80" height="25" rx="2"/>
-          <text class="label-small" x="390" y="37" text-anchor="middle">any output</text>
-          <line x1="320" y1="32" x2="350" y2="32" class="stroke"/>
-        </g>
-        <text class="label-small" x="500" y="50" fill="#6b5d4a">GPT-4o, Gemini</text>
-      </g>
-    </svg>
-  </div>
-
-  <h4>把編碼器掛到 LLM 上的 5 種方法</h4>
-  <table>
-    <thead><tr><th>方法</th><th>代表</th><th>結構</th></tr></thead>
-    <tbody>
-      <tr><td>MLP Projector</td><td>LLaVA</td><td>視覺 token 直接接到 LLM 輸入</td></tr>
-      <tr><td>Cross-Attn Resampler</td><td>Qwen-VL, BLIP-2</td><td>用 N 個 query 壓縮視覺資訊</td></tr>
-      <tr><td>Perceiver Resampler</td><td>Flamingo</td><td>多層 cross-attention</td></tr>
-      <tr><td>Gated Cross-Attn</td><td>Flamingo</td><td>在 LLM layer 中插入視覺 cross-attn</td></tr>
-      <tr><td>Native Tokens</td><td>GPT-4o, Gemini</td><td>視覺/音訊 → 離散 token，和文字混合</td></tr>
-    </tbody>
-  </table>
-
-  <h4>趨勢預測</h4>
-  <ul>
-    <li><strong>任意模態 in、任意模態 out</strong>（image in → audio out 之類）</li>
-    <li><strong>Streaming multimodal</strong>（一邊看你打字一邊聽你說話一邊回應）</li>
-    <li><strong>World Model</strong>（影片 + 文字 + 動作的統一表示，給機器人和遊戲用）</li>
-  </ul>
-
-
-  <!-- COURSE SUMMARY -->
-  <h3 style="margin-top: 4rem;"><span class="accent-mark">∞</span> 課程總結 — 你帶走的「思想框架」</h3>
-
-  <div class="card">
-    <span class="card-tag coral">五個核心觀念</span>
-    <ol style="margin-top: 1rem;">
-      <li><strong>任何任務都可以重寫成「序列預測」</strong><br>
-        Diffusion 預測噪聲序列、DETR 預測物體集合、SAM 預測 mask、Whisper 預測 token。Transformer 之所以橫掃一切，是因為它是最強的序列預測引擎。</li>
-      <li style="margin-top: 0.8rem;"><strong>Sca</li>
-    </ol>
-  </div>
+<div class="page-wrapper">
+<!-- Page 0: Overview -->
+<div class="page active" data-page="0">
+<div class="container">
+<div style="text-align:center;padding:3rem 0 2rem">
+<h1 class="hero-title">現代 AI 模型架構導讀</h1>
+<p class="hero-sub" style="font-family:Caveat,cursive;font-size:1.4rem;color:var(--ink-soft)">A Visual Guide to Frontier Model Architectures</p>
+<p class="scroll-hint">← → 方向鍵切換章節 · 點下方圓點快速跳轉 ↓</p>
+</div>
+<h2>課程地圖</h2>
+<div class="grid-4">
+<div class="overview-card"><h4>Lesson 1</h4><p style="font-family:Caveat,cursive;font-size:1.1rem;margin:0.3rem 0">影像生成的革命</p><ul><li>Diffusion (DDPM)</li><li>DETR</li><li>DiT / Sora</li></ul></div>
+<div class="overview-card"><h4>Lesson 2</h4><p style="font-family:Caveat,cursive;font-size:1.1rem;margin:0.3rem 0">影像理解的進化</p><ul><li>SAM / SAM 2</li><li>VLM (LLaVA, Qwen-VL)</li></ul></div>
+<div class="overview-card"><h4>Lesson 3</h4><p style="font-family:Caveat,cursive;font-size:1.1rem;margin:0.3rem 0">LLM 的效率革命</p><ul><li>MoE</li><li>Mamba / SSM</li><li>RoPE &amp; FlashAttention</li></ul></div>
+<div class="overview-card"><h4>Lesson 4</h4><p style="font-family:Caveat,cursive;font-size:1.1rem;margin:0.3rem 0">聲音 + 全局視野</p><ul><li>Whisper</li><li>SeamlessM4T</li><li>Audio-LLM</li><li>Scaling Law</li><li>Multimodality</li></ul></div>
+</div>
+
+<div class="card lab-card" style="margin-top:2.5rem"><span class="card-tag">⚗ 暖身互動</span><h4>AI 如何「選字」？— Softmax 溫度</h4>
+<p>語言模型每跨出一步，都會在所有候選的下一個字之間做<strong>機率分配</strong>。<span class="term">溫度 temperature<span class="tooltip">把 logits 除以 T 再做 softmax。T→0 幾乎只挑最高分（貪婪）；T 越大分布越平坦，輸出越隨機、越有創意。</span></span> 控制它有多「大膽」。拖動滑桿，看看同一組分數如何變成不同的選字傾向：</p>
+<div class="interactive-area">
+<div class="softmax-bars" id="softmaxBars"></div>
+<div style="margin-top:1rem;display:flex;align-items:center;gap:1rem">
+<label style="font-family:Kalam,cursive">溫度 T = <span id="tempVal">1.0</span></label>
+<input type="range" id="tempSlider" min="10" max="200" value="100" style="flex:1">
+</div>
+<p class="display-text" id="tempInfo">T 低 → 保守（幾乎只選最高分）；T 高 → 有創意（分布更平均）</p>
+</div></div>
+</div>
+</div>
+
+<!-- Page 1: Diffusion -->
+<div class="page" data-page="1">
+<div class="container">
+<div class="lesson-header"><span class="lesson-num">1</span> 影像生成的革命</div>
+<h2>Topic 1：Diffusion Model (DDPM) — 從噪聲長出圖像</h2>
+<div class="card tilted-l"><span class="card-tag" style="background:var(--accent-coral);color:white">💡 直覺</span>
+<blockquote>想像你拿一張清晰的照片，往上面慢慢撒鹽巴，撒了一千次之後，整張照片變成純粹的雜訊。Diffusion 在做的事情，就是「學會把這個過程倒帶回去」。</blockquote></div>
+<h3>Forward Process（加噪）</h3>
+<p>每一步加一點高斯噪聲，經過 $T=1000$ 步後，任何圖片都會變成純噪聲：</p>
+$$x_t = \sqrt{\bar\alpha_t} \cdot x_0 + \sqrt{1 - \bar\alpha_t} \cdot \varepsilon, \quad \varepsilon \sim \mathcal{N}(0, I)$$
+<p>其中 $\bar\alpha_t = \prod_{s=1}^{t} \alpha_s$ 是累積保留率。$t$ 越大，原始訊號越少，噪聲越多。</p>
+<h3>Reverse Process（去噪）</h3>
+<p>訓練一個神經網路 $\varepsilon_\theta(x_t, t)$ 來預測加在圖片上的噪聲：</p>
+$$\mathcal{L} = \mathbb{E}_{t, x_0, \varepsilon}\left[ \|\varepsilon - \varepsilon_\theta(x_t, t)\|^2 \right]$$
+<p>就是個簡單的 MSE loss！模型學會了「看到 $t$ 時刻的雜訊圖，預測裡面藏的噪聲是什麼」。</p>
+<h3>架構：U-Net</h3>
+<p>DDPM 使用 U-Net 作為去噪網路。U-Net 是 Encoder-Decoder 結構加上 <span class="term">skip connections<span class="tooltip">Encoder 壓縮圖片時會丟掉高頻細節（邊緣、紋理）。Skip connection 直接把 Encoder 各層的高頻資訊「捷徑」傳給 Decoder 對應的層，確保細節不遺失。</span></span>。</p>
+<p>時間步 $t$ 透過 <span class="term">sinusoidal embedding<span class="tooltip">emb(t) = [sin(t/10000^(0/d)), cos(t/10000^(0/d)), ...] 跟 Transformer 的 positional encoding 一樣的公式，經過兩層 MLP 後加進 U-Net 每一層。</span></span> 注入網路。</p>
+<details><summary>為什麼 Diffusion 能打敗 GAN？</summary><div class="detail-content"><ul><li><strong>沒有 mode collapse</strong>：GAN 的 Generator 可能只學會生成少數幾種「看起來真」的圖，Diffusion 不會。</li><li><strong>訓練穩定</strong>：不需要平衡 Generator 和 Discriminator，只需最小化 MSE。</li><li><strong>多樣性高</strong>：每次從不同的隨機噪聲出發，結果都不同。</li></ul></div></details>
+<details><summary>Classifier-Free Guidance (CFG)</summary><div class="detail-content"><p>同時訓練有條件和無條件的去噪，推理時混合兩者：</p>$$\varepsilon_{\text{guided}} = \varepsilon_{\text{uncond}} + w \cdot (\varepsilon_{\text{cond}} - \varepsilon_{\text{uncond}})$$<p>$w=1$ 正常生成，$w=7.5$ 是 Stable Diffusion 的預設值。</p></div></details>
+<h3>變體比較</h3>
+<div class="table-wrap"><table><tr><th>模型</th><th>改進</th><th>效果</th></tr><tr><td>DDIM</td><td>非 Markov 過程，可以跳步</td><td>1000 步壓到 50 步，速度提升 20 倍</td></tr><tr><td>Latent Diffusion</td><td>先用 VAE 壓縮到 latent space</td><td>256×256×3 → 32×32×4，運算省 48 倍</td></tr></table></div>
+<div class="card lab-card"><span class="card-tag">⚗ 動手玩</span><h4>Diffusion Canvas</h4><p>拖動滑桿觀察噪聲如何覆蓋一隻像素貓。$t=0$ 是原始圖，$t=1000$ 是純噪聲。</p>
+<div class="interactive-area">
+<div class="pixel-grid" id="diffusionGrid" style="grid-template-columns:repeat(16,18px)"></div>
+<div style="margin-top:1rem;display:flex;align-items:center;gap:1rem">
+<label style="font-family:Kalam,cursive">t = <span id="diffT">0</span></label>
+<input type="range" id="diffSlider" min="0" max="1000" value="0" style="flex:1">
+<button class="btn btn-coral" id="diffAutoBtn">▶ Auto</button>
+<button class="btn btn-sage" id="diffReverseBtn">⏪ Denoise</button>
+</div>
+<p class="display-text">點擊畫布可更換噪聲種子</p>
+</div></div>
+<div class="card hw-card"><span class="card-tag">📝 作業</span><h4>Homework 1</h4>
+<p>用 <code>diffusers</code> 載入 <code>stable-diffusion-v1-5</code>，印出 $t=0, 250, 500, 750, 999$ 的雜訊圖。</p>
+<pre><code>from diffusers import DDPMScheduler
+import torch
+
+scheduler = DDPMScheduler(num_train_timesteps=1000)
+for t in [0, 250, 500, 750, 999]:
+    noise = torch.randn_like(x0)
+    x_t = scheduler.add_noise(x0, noise, torch.tensor([t]))</code></pre></div>
+<div class="quiz-card"><p class="quiz-q">Q: Diffusion Model 的訓練 loss 是什麼？</p>
+<button class="quiz-opt" data-correct="true">MSE (預測噪聲 vs 實際噪聲)</button>
+<button class="quiz-opt">Cross-entropy</button>
+<button class="quiz-opt">Adversarial loss (G vs D)</button>
+<p class="quiz-feedback"></p></div>
+</div>
+</div>
+<!-- Page 2: DETR -->
+<div class="page" data-page="2">
+<div class="container">
+<h2>Topic 2：DETR — 偵測 = 集合預測</h2>
+<div class="card tilted-r"><span class="card-tag" style="background:var(--accent-blue);color:white">💡 直覺</span>
+<blockquote>傳統物件偵測需要 anchor boxes + NMS 後處理，非常複雜。DETR 用 Transformer 做端到端偵測：輸入圖片，直接輸出所有物體的類別和位置。</blockquote></div>
+<h3>架構</h3>
+<p>CNN Backbone → Transformer Encoder → Decoder（含 100 個 <span class="term">Object Queries<span class="tooltip">100 個可學習向量。每個 query 透過 cross-attention 問 image features「你在哪裡？你是什麼？」，並透過 self-attention 跟其他 query 互相協調。</span></span>）→ FFN heads → N 組 (class, bbox)</p>
+<details><summary>Object Queries 的具體運作方式</summary><div class="detail-content"><p>100 個 query 每個都是 256 維的隨機初始化向量。訓練後：query #1 可能「負責」偵測圖片中央的大物體，query #47 可能專門找右下角的小物體。</p><p>透過 <strong>cross-attention</strong> 去「查看」image features，再透過 <strong>self-attention</strong> 互相協調。</p></div></details>
+<h3>Bipartite Matching（匈牙利匹配）</h3>
+<p>100 個預測要跟真實物體配對。用 <span class="term">Hungarian Algorithm<span class="tooltip">O(n³) 複雜度的最佳化演算法。把 100 個預測和真值做一對一最佳配對。</span></span> 找到 cost 最低的一對一配對。</p>
+<details><summary>為什麼不用 NMS？</summary><div class="detail-content"><p>NMS 有幾個問題：</p><ul><li>不可微分，無法端到端訓練</li><li>有手調超參（IoU threshold）</li><li>在密集物體時容易誤殺</li></ul><p>Hungarian matching 保證每個 GT 恰好配對一個 prediction。</p></div></details>
+<div class="card lab-card"><span class="card-tag">⚗ 動手玩</span><h4>Hungarian Matching 視覺化</h4><p>左邊是模型預測，右邊是 Ground Truth。連線顯示最佳配對結果。</p>
+<div class="interactive-area">
+<div class="svg-container"><svg id="hungarianSvg" width="400" height="250" viewBox="0 0 400 250"></svg></div>
+<div style="text-align:center;margin-top:0.8rem"><button class="btn btn-coral" id="hungarianBtn">🔀 重新配對</button></div>
+</div></div>
+<div class="card hw-card"><span class="card-tag">📝 作業</span><h4>Homework 2</h4><p>使用 <code>scipy.optimize.linear_sum_assignment</code> 實作簡易 Hungarian matching。</p></div>
+</div>
+</div>
+
+<!-- Page 3: DiT -->
+<div class="page" data-page="3">
+<div class="container">
+<h2>Topic 3：DiT — Sora 背後的 Transformer</h2>
+<div class="card tilted-l"><span class="card-tag" style="background:var(--accent-sage);color:white">💡 直覺</span>
+<blockquote>U-Net 不太 scale。Transformer 有 proven scaling laws — 加大就會變強。那為什麼不把 Diffusion 的骨幹從 U-Net 換成 Transformer？</blockquote></div>
+<h3>架構</h3>
+<p>Latent (32×32×4) → <span class="term">Patchify<span class="tooltip">把 latent map 切成 P×P 的 patch，每個 patch 攤平成一個 token。P=2 時，32×32 → 16×16 = 256 個 tokens。</span></span> (P=2) → 256 tokens → + Positional Embedding → Transformer Block × N → Predicted noise</p>
+<h3>adaLN-Zero</h3>
+<p>DiT 用 <span class="term">adaLN-Zero<span class="tooltip">Condition（時間步 + class label）生成 γ, β, α 來控制 LayerNorm。Zero-init 讓初始狀態等同 identity mapping。</span></span> 將條件資訊注入 Transformer。</p>
+<h3>從 DiT 到 Sora</h3>
+<ul><li>2D patches → <strong>3D spacetime patches</strong></li><li>Spatial VAE → <strong>Spatial-Temporal VAE</strong></li><li>2D positional encoding → <strong>3D positional encoding</strong></li><li>支援任意長度、解析度的影片生成</li></ul>
+<div class="card lab-card"><span class="card-tag">⚗ 動手玩</span><h4>Patchify 滑桿</h4><p>調整 patch size，觀察 token 數和 attention cost 如何變化。</p>
+<div class="interactive-area">
+<div class="svg-container"><svg id="patchifySvg" width="320" height="320" viewBox="0 0 320 320"></svg></div>
+<div style="margin-top:1rem;display:flex;align-items:center;gap:1rem">
+<label style="font-family:Kalam,cursive">Patch size:</label>
+<input type="range" id="patchSlider" min="0" max="5" value="1" step="1" style="flex:1">
+</div>
+<p class="display-text" id="patchInfo">Patch 2×2 → Token count: 256 → Attention cost: O(65,536)</p>
+</div></div>
+<div class="card hw-card"><span class="card-tag">📝 作業</span><h4>Homework 3</h4><p>實作 <code>patchify</code> 函式：輸入 (B, C, H, W) tensor 和 patch_size P，輸出 (B, N, P²C) 的 token 序列。</p></div>
+<div class="quiz-card"><p class="quiz-q">Q: DiT 相比 U-Net 的主要優勢是什麼？</p>
+<button class="quiz-opt" data-correct="true">Transformer 有 proven scaling laws，加大就會變強</button>
+<button class="quiz-opt">DiT 訓練速度更快</button>
+<button class="quiz-opt">DiT 不需要 positional encoding</button>
+<p class="quiz-feedback"></p></div>
+</div>
+</div>
+<!-- Page 4: SAM -->
+<div class="page" data-page="4">
+<div class="container">
+<div class="lesson-header"><span class="lesson-num">2</span> 影像理解的進化</div>
+<h2>Topic 4：SAM / SAM 2 — 可提示分割之王</h2>
+<div class="card tilted-r"><span class="card-tag" style="background:var(--accent-mustard);color:white">💡 直覺</span>
+<blockquote>一個基底模型，使用者透過「提示」（點、框、文字）告訴它要分割什麼。就像 GPT 用 prompt 控制輸出，SAM 用 visual prompt 控制分割。</blockquote></div>
+<h3>架構</h3>
+<ul><li><strong>Image Encoder</strong>：ViT-H，632M 參數，~0.15s（只需跑一次）</li><li><strong>Prompt Encoder</strong>：編碼點、框、mask、文字等各種提示</li><li><strong>Mask Decoder</strong>：4M 參數，~10ms → 即時互動</li></ul>
+<p>每次預測輸出 <strong>3 個候選 masks</strong>，對應不同粒度。</p>
+<h3>訓練資料：SA-1B</h3>
+<p>11M 張圖片，1.1B 個 masks。史上最大的分割資料集。</p>
+<h3>SAM 2：影片版</h3>
+<ul><li><strong>Memory Encoder</strong>：把過去幀的預測結果編碼</li><li><strong>Memory Bank</strong>：儲存最近 N 幀的記憶</li><li><strong>Memory Attention</strong>：當前幀可以 attend 過去幀</li></ul>
+<details><summary>Hiera vs ViT-H</summary><div class="detail-content"><p>SAM 2 改用 Hiera（分層式 ViT），比 ViT-H 更快更小。</p></div></details>
+<details><summary>遮擋恢復機制</summary><div class="detail-content"><p>當物體被遮擋時，Memory Attention 可以跨過遮擋幀，直接 attend 到遮擋前的特徵。</p></div></details>
+<div class="card lab-card"><span class="card-tag">⚗ 動手玩</span><h4>SAM 模擬器</h4><p>點擊場景中的物體，觀察 SAM 如何即時生成分割遮罩。</p>
+<div class="interactive-area">
+<div class="svg-container"><svg id="samSvg" width="400" height="280" viewBox="0 0 400 280" style="cursor:crosshair"></svg></div>
+<p class="display-text" id="samInfo">點擊物體來分割 · Mask Decoder: ~10ms</p>
+</div></div>
+<div class="card hw-card"><span class="card-tag">📝 作業</span><h4>Homework 4</h4><p>用 <code>segment-anything</code> 套件載入 SAM ViT-B，對一張圖片分別用「點」和「框」做提示。</p></div>
+</div>
+</div>
+
+<!-- Page 5: VLM -->
+<div class="page" data-page="5">
+<div class="container">
+<h2>Topic 5：VLM — 讓 LLM 長出眼睛</h2>
+<div class="card tilted-l"><span class="card-tag" style="background:var(--accent-plum);color:white">💡 核心問題</span>
+<p>如何把 visual embeddings 連接到 LLM 的 token space？三種主要方法：</p></div>
+<h3>方法 1：MLP 投影 (LLaVA)</h3>
+<p>CLIP ViT-L/14 → 576 個 image tokens → MLP Projector（2 層 FC + GELU）→ LLM 空間</p>
+<p><strong>兩階段訓練</strong>：</p>
+<ol><li><strong>Pre-training</strong>：凍結 ViT + LLM，只訓練 MLP projector</li><li><strong>Instruction tuning</strong>：解凍 LLM + MLP，微調回答能力</li></ol>
+<h3>方法 2：Cross-Attention (Qwen-VL)</h3>
+<p>256 個可學習 query → Cross-Attention → 256 個壓縮後 visual tokens → LLM</p>
+<blockquote>想像圖書館比喻：256 個筆記格去書架找最相關的書來做摘要。</blockquote>
+<h3>方法 3：原生多模態 (GPT-4o, Gemini)</h3>
+<p>所有模態從頭一起訓練，混在一起做 next-token prediction。</p>
+<div class="table-wrap"><table><tr><th>方法</th><th>代表</th><th>優點</th><th>缺點</th></tr>
+<tr><td>MLP 投影</td><td>LLaVA</td><td>簡單易訓練</td><td>吃 context window（576 tokens/圖）</td></tr>
+<tr><td>Cross-Attention</td><td>Qwen-VL</td><td>token 數可控（256）</td><td>訓練更複雜</td></tr>
+<tr><td>原生統一</td><td>Gemini</td><td>端到端，最完整</td><td>計算量極大</td></tr></table></div>
+<div class="card lab-card"><span class="card-tag">⚗ 動手玩</span><h4>VLM 架構切換器</h4>
+<div class="interactive-area">
+<div class="btn-group" id="vlmBtnGroup">
+<button class="btn active" data-vlm="llava">LLaVA</button>
+<button class="btn" data-vlm="qwen">Qwen-VL</button>
+<button class="btn" data-vlm="native">Native</button>
+</div>
+<div class="svg-container"><svg id="vlmSvg" width="500" height="200" viewBox="0 0 500 200"></svg></div>
+</div></div>
+<div class="card hw-card"><span class="card-tag">📝 作業</span><h4>Homework 5</h4><p>使用 <code>transformers</code> 載入 LLaVA-1.5-7B，輸入一張圖片問「描述這張圖片」。</p></div>
+</div>
+</div>
+<!-- Page 6: MoE -->
+<div class="page" data-page="6">
+<div class="container">
+<div class="lesson-header"><span class="lesson-num">3</span> LLM 的效率革命</div>
+<h2>Topic 6：MoE — 稀疏激活的專家系統</h2>
+<div class="card tilted-r"><span class="card-tag" style="background:var(--accent-coral);color:white">💡 直覺</span>
+<blockquote>不要每次都叫所有人上工，只叫「相關的專家」就好。Mixtral 8×7B：8 個專家中每次啟動 2 個。總參數 47B，但每個 token 只跑 13B。</blockquote></div>
+<h3>架構</h3>
+<p>Self-Attention（共享）→ <span class="term">Router<span class="tooltip">一個 linear layer + softmax，輸入 token embedding，輸出每個 expert 的機率。選 top-2 expert 加權求和。</span></span>（linear + softmax）→ top-2 Experts（各是一個 FFN）→ 加權求和輸出</p>
+<h3>挑戰</h3>
+<ul><li><strong>Load Balancing</strong>：加入 auxiliary loss $\mathcal{L}_{aux} = N \cdot \sum_i f_i \cdot p_i$</li><li><strong>Memory</strong>：47B × 2 bytes = 94 GB</li><li><strong>Communication</strong>：Expert Parallelism，不同 expert 放不同 GPU</li></ul>
+<details><summary>參數計算</summary><div class="detail-content"><p>Mixtral 8×7B：每個 expert ~5.6B，8 個 = 44.8B + attention ~2B = 46.7B 總參數。每 token 只經過 2 個 expert + attention = ~13B active params。</p><p><strong>DeepSeek V3</strong>：256 experts，每 token 啟動 8 個。</p></div></details>
+<div class="card lab-card"><span class="card-tag">⚗ 動手玩</span><h4>MoE Token Routing</h4>
+<div class="interactive-area">
+<div class="token-row" id="moeTokens"></div>
+<div style="text-align:center;margin-top:1rem"><button class="btn btn-coral" id="moeBtn">🔀 重新分配 Expert</button></div>
+<p class="display-text">每個 token 下方的色點代表被分配到的 2 個 expert</p>
+</div></div>
+
+<div class="card lab-card"><span class="card-tag">⚗ Load Balance</span><h4>MoE Load Balance 模擬器</h4>
+<p>8 個 expert 的使用率。點「Route batch」隨機路由一批 tokens，觀察 load balance。</p>
+<div class="interactive-area">
+<div class="moe-bars" id="moeBars"></div>
+<p class="moe-warning" id="moeWarning"></p>
+<div style="display:flex;gap:0.5rem;justify-content:center;margin-top:0.8rem;flex-wrap:wrap">
+<button class="btn btn-coral" id="moeRouteBtn">🎲 Route batch</button>
+<button class="btn" id="moeAuxBtn" data-on="false">Aux Loss: OFF</button>
+</div>
+<p class="display-text" id="moeBalanceInfo">點擊 Route batch 開始模擬</p>
+</div></div>
+
+<div class="card hw-card"><span class="card-tag">📝 作業</span><h4>Homework 6</h4><p>實作一個簡易 Router：輸入 (batch, seq_len, d_model)，輸出 top-2 expert indices 和 weights。加入 load balancing loss。</p></div>
+<div class="quiz-card"><p class="quiz-q">Q: MoE 架構中 auxiliary loss 的目的是什麼？</p>
+<button class="quiz-opt" data-correct="true">鼓勵 token 均勻分配到各個 expert</button>
+<button class="quiz-opt">提升單個 expert 的精度</button>
+<button class="quiz-opt">減少模型總參數量</button>
+<p class="quiz-feedback"></p></div>
+</div>
+</div>
+
+<!-- Page 7: Mamba -->
+<div class="page" data-page="7">
+<div class="container">
+<h2>Topic 7：Mamba / SSM — 挑戰 Transformer 的線性架構</h2>
+<div class="card tilted-l"><span class="card-tag" style="background:var(--accent-sage);color:white">💡 痛點</span>
+<blockquote>Transformer 的 self-attention 是 O(n²) 的計算量和記憶體。序列長度翻倍，成本就翻四倍。能不能做到 O(n)？</blockquote></div>
+<h3>State Space Model (SSM)</h3>
+<p>連續形式：</p>
+$$h'(t) = Ah(t) + Bx(t), \quad y(t) = Ch(t)$$
+<p>離散化後（ZOH）：</p>
+$$h_t = \bar{A} h_{t-1} + \bar{B} x_t, \quad y_t = C h_t$$
+<h3>關鍵洞見</h3>
+<p><strong>訓練時像 CNN</strong>（平行計算）：可轉成 convolution kernel。</p>
+<p><strong>推理時像 RNN</strong>（線性時間）：O(1) per step。</p>
+<h3>Mamba 的 Selective Scan</h3>
+<p>原始 SSM 的 A, B, C 是固定的。Mamba 讓 $B, C, \Delta$ 都<strong>依賴輸入</strong>：</p>
+<ul><li>$\Delta$ 大 → 遺忘多舊 state，寫入多新資訊</li><li>$\Delta$ 小 → 保留舊 state，忽略當前輸入</li></ul>
+<details><summary>Selective Scan 的直覺解釋</summary><div class="detail-content"><p>想像你在聽一場演講，大腦會自動過濾掉填充詞，但關鍵結論會特別記住。Mamba 的 Selective Scan 做同一件事。</p></div></details>
+<details><summary>為什麼 Mamba 檢索能力弱於 Transformer？</summary><div class="detail-content"><p><strong>Transformer</strong>：透過 attention 直接「翻到」KV cache 中任意位置。</p><p><strong>Mamba</strong>：只有固定大小的 state，100 頁全壓縮在一頁筆記裡。</p></div></details>
+<div class="vs-layout">
+<div class="card" style="margin:0"><h4 style="color:var(--accent-coral)">Transformer</h4><ul><li>O(n²) 計算</li><li>精確檢索任意位置</li><li>KV Cache 隨序列增長</li></ul></div>
+<div class="vs-divider">VS</div>
+<div class="card" style="margin:0"><h4 style="color:var(--accent-sage)">Mamba</h4><ul><li>O(n) 計算</li><li>有損壓縮成固定 state</li><li>固定大小的 state</li></ul></div>
+</div>
+<p><strong>當前趨勢</strong>：Hybrid 架構。Jamba = 80% Mamba + 20% Attention。</p>
+
+<div class="card lab-card"><span class="card-tag">⚗ 動手玩</span><h4>SSM State Viewer</h4>
+<p>輸入文字，觀察 hidden state（8 維）如何隨 token 輸入而更新。</p>
+<div class="interactive-area">
+<input type="text" class="ssm-input" id="ssmInput" placeholder="在這裡輸入文字...">
+<div class="ssm-state-bars" id="ssmBars"></div>
+<p class="display-text" id="ssmInfo">輸入文字後觀察 state 如何變化</p>
+</div></div>
+
+<div class="card lab-card"><span class="card-tag">⚗ 複雜度</span><h4>複雜度比較圖</h4>
+<div class="interactive-area">
+<div class="svg-container"><svg id="complexitySvg" width="400" height="250" viewBox="0 0 400 250"></svg></div>
+<div style="margin-top:1rem;display:flex;align-items:center;gap:1rem">
+<label style="font-family:Kalam,cursive">Max seq length:</label>
+<input type="range" id="complexitySlider" min="1" max="128" value="32" style="flex:1">
+<span id="complexityVal" style="font-family:Kalam,cursive">32k</span>
+</div></div></div>
+<div class="card hw-card"><span class="card-tag">📝 作業</span><h4>Homework 7</h4><p>實作最簡單的 SSM：A=-1, B=1, C=1，逐步計算 output。畫出 hidden state 隨時間的變化。</p></div>
+</div>
+</div>
+<!-- Page 8: RoPE & FlashAttention -->
+<div class="page" data-page="8">
+<div class="container">
+<h2>Topic 8：RoPE &amp; FlashAttention — 長文本的兩大支柱</h2>
+<h3>RoPE（旋轉位置編碼）</h3>
+<div class="card tilted-r"><span class="card-tag" style="background:var(--accent-blue);color:white">核心觀念</span>
+<p>把 query 和 key 向量切成 2 維一組，每組在複平面上旋轉 $m\theta$ 角度：</p>
+$$q_m \cdot k_n = q^T R_{n-m} k$$
+<p>內積只依賴<strong>相對位置</strong> $(n-m)$！</p></div>
+<p><strong>頻率組</strong>：高頻捕捉短距離關係，低頻捕捉長距離關係。</p>
+<details><summary>外推方法：從 4K 擴展到 128K+</summary><div class="detail-content"><ul><li><strong>NTK Scaling</strong>：增大 base frequency</li><li><strong>YaRN</strong>：高頻維度不變，低頻維度做 NTK scaling</li></ul></div></details>
+<h3>FlashAttention</h3>
+<div class="card tilted-l"><span class="card-tag" style="background:var(--accent-mustard);color:white">核心觀念</span>
+<p>問題不在計算量，在<strong>記憶體搬運</strong>（IO）：</p>
+<ul><li><strong>SRAM</strong>：20 MB，19 TB/s（超快但超小）</li><li><strong>HBM</strong>：40 GB，1.5 TB/s（大但慢）</li></ul>
+<p>標準 attention 要把 n×n matrix 寫到 HBM，IO 是計算的 12 倍瓶頸。</p></div>
+<p><strong>解法：Tiling + Online Softmax</strong></p>
+<ul><li>把 Q, K, V 切成小塊 tiles，每塊載入 SRAM 運算</li><li>用 online softmax，邊算邊累積，不需寫完整 n×n matrix</li><li>結果是 <strong>exact</strong>，2-4x speedup，O(n) memory</li></ul>
+
+<div class="card lab-card"><span class="card-tag">⚗ 動手玩</span><h4>Attention Heatmap 模擬器</h4>
+<p>Hover 一個 token，觀察它對其他 token 的 attention 強度（越深色 = 越高 attention）。</p>
+<div class="interactive-area">
+<div class="attn-heatmap" id="attnHeatmap"></div>
+<p class="display-text">將滑鼠移到任一 token 上</p>
+</div></div>
+
+<div class="card lab-card"><span class="card-tag">⚗ Memory</span><h4>FlashAttention Memory 比較</h4>
+<p>調整序列長度，比較 Standard Attention vs FlashAttention 的 HBM 使用量。</p>
+<div class="interactive-area">
+<div class="flash-bar-row"><span class="flash-bar-label">Standard Attention</span><div class="flash-bar-track"><div class="flash-bar-fill standard" id="flashStdBar">0 MB</div></div></div>
+<div class="flash-bar-row"><span class="flash-bar-label">FlashAttention</span><div class="flash-bar-track"><div class="flash-bar-fill flash" id="flashFABar">0 MB</div></div></div>
+<div style="margin-top:1rem;display:flex;align-items:center;gap:1rem">
+<label style="font-family:Kalam,cursive">Seq length:</label>
+<input type="range" id="flashSlider" min="256" max="32768" value="2048" step="256" style="flex:1">
+<span id="flashSeqVal" style="font-family:Kalam,cursive">2048</span>
+</div>
+<p class="display-text" id="flashInfo">Standard: O(n²) HBM | Flash: O(n) HBM</p>
+</div></div>
+
+<div class="card lab-card"><span class="card-tag">⚗ RoPE</span><h4>RoPE 旋轉視覺化</h4>
+<div class="interactive-area">
+<div class="svg-container"><svg id="ropeSvg" width="250" height="250" viewBox="0 0 250 250"></svg></div>
+<div style="margin-top:1rem;display:flex;align-items:center;gap:1rem">
+<label style="font-family:Kalam,cursive">Position m =</label>
+<input type="range" id="ropeSlider" min="0" max="100" value="0" style="flex:1">
+<span id="ropeVal" style="font-family:Kalam,cursive">0</span>
+</div>
+<p class="display-text" id="ropeAngle">角度 = 0 × θ = 0°</p>
+</div></div>
+<div class="card hw-card"><span class="card-tag">📝 作業</span><h4>Homework 8</h4><p>實作 RoPE：給定 d_model=64, 位置 m，計算旋轉後的 query 向量。驗證 $q_m \cdot k_n$ 只跟 $|m-n|$ 有關。</p></div>
+<div class="quiz-card"><p class="quiz-q">Q: FlashAttention 為什麼能加速？</p>
+<button class="quiz-opt">用近似演算法減少計算量</button>
+<button class="quiz-opt" data-correct="true">透過 tiling 減少 HBM IO，在 SRAM 完成計算</button>
+<button class="quiz-opt">把 attention matrix 稀疏化</button>
+<p class="quiz-feedback"></p></div>
+</div>
+</div>
+<!-- Page 9: Whisper -->
+<div class="page" data-page="9">
+<div class="container">
+<div class="lesson-header"><span class="lesson-num">4</span> 聲音的世界 + 全局視野</div>
+<h2>Topic 9：Whisper — ASR 的業界標準</h2>
+<div class="card tilted-l"><span class="card-tag" style="background:var(--accent-coral);color:white">💡 為何強大</span>
+<blockquote>68 萬小時弱監督資料。不靠精心標註，而是靠海量的「大概對」的網路字幕。量變造成質變。</blockquote></div>
+<h3>架構</h3>
+<p>30s 音訊 chunks → Log-Mel Spectrogram（80 mel × 3000 frames）→ 2 層 Conv1D（stride=2 → 1500 frames）→ Encoder Transformer → Decoder（帶 special tokens）</p>
+<h3>多任務 Special Tokens</h3>
+<pre><code>&lt;|startoftranscript|&gt;&lt;|en|&gt;&lt;|transcribe|&gt;&lt;|notimestamps|&gt; Hello world...</code></pre>
+<p>同一個模型可以做：語音辨識、翻譯、語言偵測、時間戳記對齊。</p>
+<h3>Large-v3 改進</h3>
+<ul><li>128 mel bins（v2 是 80）</li><li>1M 小時人工標註 + 4M 小時 pseudo-labeled</li></ul>
+<h3>限制</h3>
+<ul><li>30 秒切段</li><li>不辨認情緒、不做說話者辨識</li><li>延遲較高（非 streaming）</li></ul>
+</div>
+</div>
+
+<!-- Page 10: SeamlessM4T -->
+<div class="page" data-page="10">
+<div class="container">
+<h2>Topic 10：SeamlessM4T — 統一語音與翻譯</h2>
+<div class="card tilted-r"><span class="card-tag" style="background:var(--accent-sage);color:white">5 大任務</span>
+<p>一個模型搞定：ASR、S2TT、T2TT、T2ST、S2ST</p></div>
+<h3>UnitY 架構</h3>
+<p>w2v-BERT encoder + NLLB encoder → 共享語意空間 → Text Decoder + T2U + HiFi-GAN vocoder</p>
+<h3>離散語音單元</h3>
+<p>HuBERT / w2v-BERT → k-means 聚類 → 離散語音 token</p>
+<p>把連續的音訊波形轉成離散的「語音字母」，就能像處理文字一樣處理語音。</p>
+</div>
+</div>
+
+<!-- Page 11: Audio-LLM -->
+<div class="page" data-page="11">
+<div class="container">
+<h2>Topic 11：Audio-LLM (GPT-4o)</h2>
+<h3>舊版語音模式</h3>
+<p>Whisper（語音→文字）→ GPT-4（文字→文字）→ TTS（文字→語音）</p>
+<p>延遲：2.8 - 5.4 秒。中間轉文字時，<strong>丟失了所有聲音特徵</strong>。</p>
+<h3>GPT-4o：原生語音</h3>
+<p>單一 Transformer，所有模態都是 tokens，端到端處理。延遲：<strong>232 - 320 ms</strong>。</p>
+<h3>為什麼端到端重要？</h3>
+<p>保留 <span class="term">paralinguistic features<span class="tooltip">語言之外的聲音特徵：音高、節奏、能量、語氣、停頓。轉成文字時會完全丟失。</span></span>：音高、節奏、能量。可以唱歌、模仿口音、表達情緒。</p>
+<h3>開源替代</h3>
+<ul><li><strong>Mini-Omni</strong>：端到端語音對話</li><li><strong>Qwen2-Audio</strong>：30+ 種音訊理解任務</li></ul>
+</div>
+</div>
+
+<!-- Page 12: Google Chirp 3 -->
+<div class="page" data-page="12">
+<div class="container">
+<h2>Topic 12：Google Chirp 3</h2>
+<h3>USM（Universal Speech Model）</h3>
+<p>2B 參數，self-supervised pretrain + small-data fine-tune 策略。</p>
+<h3>特色功能</h3>
+<ul><li>Speaker Diarization</li><li>Language Detection</li><li>Denoising</li><li>31 種語言的 TTS</li></ul>
+<h3>三大公司比較</h3>
+<div class="table-wrap"><table><tr><th>公司</th><th>模型</th><th>核心策略</th></tr>
+<tr><td>OpenAI</td><td>Whisper + GPT-4o</td><td>弱監督 → 原生多模態</td></tr>
+<tr><td>Meta</td><td>SeamlessM4T</td><td>統一架構，多任務一體</td></tr>
+<tr><td>Google</td><td>Chirp 3 / USM</td><td>Self-supervised pretrain</td></tr></table></div>
+</div>
+</div>
+<!-- Page 13: Scaling Law -->
+<div class="page" data-page="13">
+<div class="container">
+<h2>Topic 13：Scaling Law — 為什麼變大就會變聰明</h2>
+<div class="card tilted-l"><span class="card-tag" style="background:var(--accent-mustard);color:white">核心公式</span>
+<h4>Kaplan et al. 2020</h4>
+$$L(N, D, C) = a \cdot N^{-\alpha} + b \cdot D^{-\beta} + L_\infty$$
+<p>$\alpha \approx 0.076$，$\beta \approx 0.095$，$C \approx 6ND$</p>
+<p>Loss 隨模型大小 N 和資料量 D 呈冪律下降。</p></div>
+<details><summary>Power Law 的具體數字</summary><div class="detail-content"><p>參數量每增加 10×，loss 下降約 16%。這個 power law 跨了 6 個數量級都成立。</p><p><strong>C ≈ 6ND</strong>：forward ≈ 2ND，backward ≈ 4ND，總共 ≈ 6ND FLOPs。</p></div></details>
+<details><summary>為什麼工業界選擇 overtrain？</summary><div class="detail-content"><p>70B 模型每次推理需 ~140GB、~80ms。8B 只需 ~16GB、~15ms。即使多花 10× 訓練成本，部署幾個月就回本。</p></div></details>
+<h3>Chinchilla (2022)：最佳配比</h3>
+<p>N 和 D 應等比例增長。最佳：<strong>~20 tokens/param</strong>。</p>
+<p><strong>GPT-3 欠訓練了！</strong> 175B × 300B = 1.7 tokens/param。Chinchilla：70B × 1.4T = 20 tokens/param。</p>
+<h3>Overtraining 時代</h3>
+<p>Llama 3-8B：15T tokens = 1875 tokens/param。推理時省成本。</p>
+<h3>三種 Scaling</h3>
+<div class="table-wrap"><table><tr><th>類型</th><th>代表</th><th>做法</th></tr>
+<tr><td>Pretrain Scaling</td><td>Kaplan / Chinchilla</td><td>加大 N 和 D</td></tr>
+<tr><td>Inference Scaling</td><td>o1 / R1</td><td>推理時 CoT thinking</td></tr>
+<tr><td>Data Scaling</td><td>Phi-3</td><td>Synthetic data</td></tr></table></div>
+<div class="card lab-card"><span class="card-tag">⚗ 動手玩</span><h4>Scaling Law 計算器</h4>
+<div class="interactive-area">
+<div class="svg-container"><svg id="scalingSvg" width="400" height="250" viewBox="0 0 400 250"></svg></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-top:1rem">
+<div><label style="font-family:Kalam,cursive">N (params): <span id="scalingN">7B</span></label><input type="range" id="scalingNSlider" min="0" max="100" value="20" style="width:100%"></div>
+<div><label style="font-family:Kalam,cursive">D (tokens): <span id="scalingD">140B</span></label><input type="range" id="scalingDSlider" min="0" max="100" value="20" style="width:100%"></div>
+</div>
+<p class="display-text" id="scalingInfo">Loss ≈ 2.85 | Chinchilla ratio: 20 tokens/param ✓</p>
+</div></div>
+<div class="quiz-card"><p class="quiz-q">Q: Chinchilla optimal 的 tokens/param 比例大約是多少？</p>
+<button class="quiz-opt">1-2 tokens/param</button>
+<button class="quiz-opt" data-correct="true">~20 tokens/param</button>
+<button class="quiz-opt">~200 tokens/param</button>
+<p class="quiz-feedback"></p></div>
+</div>
+</div>
+
+<!-- Page 14: Multimodality -->
+<div class="page" data-page="14">
+<div class="container">
+<h2>Topic 14：Multimodality — 把眼睛、耳朵掛到大腦上</h2>
+<h3>三代架構</h3>
+<div class="table-wrap"><table><tr><th>世代</th><th>方式</th><th>代表</th><th>特點</th></tr>
+<tr><td>第一代</td><td>Cascade</td><td>Whisper→GPT→TTS</td><td>各模組獨立，會丟資訊</td></tr>
+<tr><td>第二代</td><td>Bolted-on</td><td>LLaVA, Qwen-VL</td><td>用 projector 把視覺掛上 LLM</td></tr>
+<tr><td>第三代</td><td>Native</td><td>GPT-4o, Gemini</td><td>所有模態 token 混合訓練</td></tr></table></div>
+<h3>5 種接入方法</h3>
+<ol><li><strong>MLP Projector</strong>（LLaVA）</li><li><strong>Cross-Attention Resampler</strong>（Qwen-VL）</li><li><strong>Perceiver</strong>（Flamingo）</li><li><strong>Gated Cross-Attention</strong>（Flamingo）</li><li><strong>Native Tokens</strong>（GPT-4o）</li></ol>
+<h3>未來方向</h3>
+<ul><li><strong>Any-to-any modality</strong></li><li><strong>Streaming</strong>：即時處理</li><li><strong>World Models</strong>：理解物理世界因果</li></ul>
+</div>
+</div>
+<!-- Page 15: Summary -->
+<div class="page" data-page="15">
+<div class="container">
+<div class="lesson-header"><span class="lesson-num" style="background:var(--accent-mustard)">★</span> 課程總結</div>
+<h3>架構積木組合圖</h3>
+<div class="card">
+<div class="svg-container">
+<svg width="600" height="150" viewBox="0 0 600 150">
+<rect x="10" y="20" width="90" height="35" rx="4" class="stroke fill-coral"/><text x="55" y="42" text-anchor="middle" class="label">Diffusion</text>
+<rect x="110" y="20" width="90" height="35" rx="4" class="stroke fill-blue"/><text x="155" y="42" text-anchor="middle" class="label">Transformer</text>
+<rect x="210" y="20" width="70" height="35" rx="4" class="stroke fill-sage"/><text x="245" y="42" text-anchor="middle" class="label">MoE</text>
+<rect x="290" y="20" width="90" height="35" rx="4" class="stroke fill-plum"/><text x="335" y="42" text-anchor="middle" class="label">SSM/Mamba</text>
+<rect x="390" y="20" width="70" height="35" rx="4" class="stroke fill-mustard"/><text x="425" y="42" text-anchor="middle" class="label">RoPE</text>
+<rect x="470" y="20" width="80" height="35" rx="4" class="stroke fill-pink"/><text x="510" y="42" text-anchor="middle" class="label">FlashAttn</text>
+<line x1="55" y1="55" x2="155" y2="85" stroke="var(--ink-soft)" stroke-width="1.5" stroke-dasharray="4"/>
+<line x1="155" y1="55" x2="155" y2="85" stroke="var(--ink-soft)" stroke-width="1.5" stroke-dasharray="4"/>
+<line x1="245" y1="55" x2="300" y2="85" stroke="var(--ink-soft)" stroke-width="1.5" stroke-dasharray="4"/>
+<line x1="335" y1="55" x2="440" y2="85" stroke="var(--ink-soft)" stroke-width="1.5" stroke-dasharray="4"/>
+<line x1="425" y1="55" x2="300" y2="85" stroke="var(--ink-soft)" stroke-width="1.5" stroke-dasharray="4"/>
+<line x1="510" y1="55" x2="300" y2="85" stroke="var(--ink-soft)" stroke-width="1.5" stroke-dasharray="4"/>
+<rect x="80" y="85" width="80" height="30" rx="4" class="stroke" style="fill:var(--bg-deep)"/><text x="120" y="104" text-anchor="middle" class="label" style="font-size:11px">DiT / Sora</text>
+<rect x="180" y="85" width="70" height="30" rx="4" class="stroke" style="fill:var(--bg-deep)"/><text x="215" y="104" text-anchor="middle" class="label" style="font-size:11px">GPT-4o</text>
+<rect x="270" y="85" width="70" height="30" rx="4" class="stroke" style="fill:var(--bg-deep)"/><text x="305" y="104" text-anchor="middle" class="label" style="font-size:11px">Llama 3</text>
+<rect x="360" y="85" width="70" height="30" rx="4" class="stroke" style="fill:var(--bg-deep)"/><text x="395" y="104" text-anchor="middle" class="label" style="font-size:11px">Jamba</text>
+</svg>
+</div></div>
+<h3>5 個關鍵概念</h3>
+<div class="card"><ol>
+<li><strong>任何任務都可以重寫成「序列預測」</strong> — Transformer 是最強的序列預測引擎。</li>
+<li><strong>Scaling 是真正的 SOTA</strong> — 架構創新只能領先 6 個月。</li>
+<li><strong>模組化 = 可組合</strong> — 現代 AI 模型是樂高，自由拆裝。</li>
+<li><strong>效率不是 nice-to-have，是 must-have</strong> — FlashAttention、MoE、Mamba。</li>
+<li><strong>多模態是必然的方向</strong> — 所有模態最終會統一在一個模型中。</li>
+</ol></div>
+<h3>延伸閱讀</h3>
+<div class="card"><ol>
+<li>DDPM — Ho et al. 2020</li>
+<li>DETR — Carion et al. 2020</li>
+<li>DiT — Peebles &amp; Xie 2022</li>
+<li>SAM — Kirillov et al. 2023 → SAM 2 — Ravi et al. 2024</li>
+<li>LLaVA — Liu et al. 2023 → Qwen2-VL — Wang et al. 2024</li>
+<li>Mixtral — Jiang et al. 2024</li>
+<li>Mamba — Gu &amp; Dao 2023</li>
+<li>FlashAttention — Dao et al. 2022</li>
+<li>RoFormer / RoPE — Su et al. 2021</li>
+<li>Whisper — Radford et al. 2022</li>
+<li>Chinchilla — Hoffmann et al. 2022</li>
+</ol></div>
+<div class="card" style="text-align:center;padding:3rem">
+<blockquote style="font-size:1.3rem;border:none;background:none;padding:0">把這些架構當成你工具箱裡的工具。你不需要全部精通，但下次看到新論文時，你能說出「啊，這就是 DiT + MoE + RoPE 的組合」。那就夠了。</blockquote>
+</div>
+</div>
+</div>
+
+</div><!-- end page-wrapper -->
+
+<div class="page-nav">
+<button id="prevBtn" disabled>◀</button>
+<div class="page-dots" id="pageDots"></div>
+<span class="page-indicator" id="pageIndicator">1 / 16</span>
+<button id="nextBtn">▶</button>
+</div>
+<script>
+(function() {
+const TOTAL_PAGES = 16;
+let currentPage = 0;
+const pages = document.querySelectorAll('.page');
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+const pageIndicator = document.getElementById('pageIndicator');
+const pageDots = document.getElementById('pageDots');
+const navLinks = document.querySelectorAll('.nav-link');
+
+for (let i = 0; i < TOTAL_PAGES; i++) {
+  const dot = document.createElement('span');
+  dot.className = 'page-dot' + (i === 0 ? ' active' : '');
+  dot.dataset.page = i;
+  dot.addEventListener('click', () => goToPage(i));
+  pageDots.appendChild(dot);
+}
+
+const readBar = document.getElementById('readBar');
+function revealPage(page) {
+  const items = page.querySelectorAll('.container > *');
+  items.forEach(el => { el.classList.add('reveal'); el.classList.remove('shown'); el.style.transitionDelay = ''; });
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    items.forEach((el, i) => { el.style.transitionDelay = (Math.min(i, 12) * 45) + 'ms'; el.classList.add('shown'); });
+  }));
+}
+
+function goToPage(n) {
+  if (n < 0 || n >= TOTAL_PAGES) return;
+  pages[currentPage].classList.remove('active');
+  currentPage = n;
+  pages[currentPage].classList.add('active');
+  pages[currentPage].scrollTop = 0;
+  revealPage(pages[currentPage]);
+  prevBtn.disabled = currentPage === 0;
+  nextBtn.disabled = currentPage === TOTAL_PAGES - 1;
+  pageIndicator.textContent = (currentPage + 1) + ' / ' + TOTAL_PAGES;
+  if (readBar) readBar.style.width = ((currentPage + 1) / TOTAL_PAGES * 100) + '%';
+  document.querySelectorAll('.page-dot').forEach((d, i) => d.classList.toggle('active', i === currentPage));
+  navLinks.forEach(l => l.classList.toggle('active', +l.dataset.nav === currentPage));
+  try { localStorage.setItem('currentPage', currentPage); } catch(e) {}
+}
+
+prevBtn.addEventListener('click', () => goToPage(currentPage - 1));
+nextBtn.addEventListener('click', () => goToPage(currentPage + 1));
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); goToPage(currentPage + 1); }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); goToPage(currentPage - 1); }
+});
+navLinks.forEach(l => l.addEventListener('click', () => goToPage(+l.dataset.nav)));
+
+try { const saved = localStorage.getItem('currentPage'); if (saved) goToPage(+saved); } catch(e) {}
+// ensure first-shown page animates in + progress bar is correct on load
+revealPage(pages[currentPage]);
+if (readBar) readBar.style.width = ((currentPage + 1) / TOTAL_PAGES * 100) + '%';
+
+// Dark mode
+const darkToggle = document.getElementById('darkToggle');
+function setDark(on) {
+  document.documentElement.setAttribute('data-theme', on ? 'dark' : '');
+  darkToggle.textContent = on ? '☀️' : '🌙';
+  try { localStorage.setItem('darkMode', on); } catch(e) {}
+}
+darkToggle.addEventListener('click', () => setDark(document.documentElement.getAttribute('data-theme') !== 'dark'));
+try { if (localStorage.getItem('darkMode') === 'true') setDark(true); } catch(e) {}
+
+// === Diffusion Canvas ===
+const CAT = [0,0,1,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1,1,1,0,0,0,0,0,0,0,0,1,1,1,0,1,1,1,1,1,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,0,0,0,1,1,0,1,1,1,1,1,1,1,1,1,0,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,1,1,1,0,0,1,1,1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,1,1,0,0,0,0];
+const grid = document.getElementById('diffusionGrid');
+let noiseSeed = Array.from({length:256}, () => Math.random());
+grid.innerHTML = '';
+for (let i = 0; i < 256; i++) { const px = document.createElement('div'); px.className = 'pixel'; grid.appendChild(px); }
+
+function updateDiffusion(t) {
+  const alpha = 1 - t / 1000;
+  const pixels = grid.children;
+  for (let i = 0; i < 256; i++) {
+    if (CAT[i]) {
+      const r = Math.round(224*alpha + (noiseSeed[i]*200+55)*(1-alpha));
+      const g = Math.round(122*alpha + (noiseSeed[i]*200+55)*(1-alpha));
+      const b = Math.round(95*alpha + (noiseSeed[i]*200+55)*(1-alpha));
+      pixels[i].style.background = `rgb(${r},${g},${b})`;
+    } else {
+      const v = Math.round(251*alpha + (noiseSeed[i]*200+55)*(1-alpha));
+      pixels[i].style.background = `rgb(${v},${Math.round(246*alpha+(noiseSeed[i]*200+55)*(1-alpha))},${Math.round(233*alpha+(noiseSeed[i]*200+55)*(1-alpha))})`;
+    }
+  }
+}
+updateDiffusion(0);
+const diffSlider = document.getElementById('diffSlider');
+const diffT = document.getElementById('diffT');
+diffSlider.addEventListener('input', function() { diffT.textContent = this.value; updateDiffusion(+this.value); });
+grid.addEventListener('click', () => { noiseSeed = Array.from({length:256}, () => Math.random()); updateDiffusion(+diffSlider.value); });
+
+let diffAuto = null;
+document.getElementById('diffAutoBtn').addEventListener('click', function() {
+  if (diffAuto) { clearInterval(diffAuto); diffAuto = null; this.textContent = '▶ Auto'; return; }
+  this.textContent = '⏸ Stop';
+  diffAuto = setInterval(() => { let v = (+diffSlider.value + 10) % 1010; if (v > 1000) v = 0; diffSlider.value = v; diffT.textContent = v; updateDiffusion(v); }, 50);
+});
+document.getElementById('diffReverseBtn').addEventListener('click', function() {
+  if (diffAuto) { clearInterval(diffAuto); diffAuto = null; document.getElementById('diffAutoBtn').textContent = '▶ Auto'; }
+  let v = 1000;
+  diffSlider.value = v; diffT.textContent = v; updateDiffusion(v);
+  const rev = setInterval(() => { v -= 10; if (v < 0) { clearInterval(rev); v = 0; } diffSlider.value = v; diffT.textContent = v; updateDiffusion(v); }, 50);
+});
+
+// === Hungarian Matching ===
+function drawHungarian() {
+  const svg = document.getElementById('hungarianSvg');
+  const preds = Array.from({length:5}, (_,i) => ({x:60, y:30+i*45+(Math.random()-0.5)*20, color:['#e07a5f','#e3a857','#81a684','#6a8caf','#d4a5a5'][i]}));
+  const gts = Array.from({length:5}, (_,i) => ({x:340, y:30+i*45+(Math.random()-0.5)*20, color:['#e07a5f','#e3a857','#81a684','#6a8caf','#8a6a8a'][i]}));
+  const matching = [0,1,2,3,4].sort(() => Math.random()-0.5);
+  let html = '';
+  matching.forEach((gi,pi) => { html += `<line x1="${preds[pi].x}" y1="${preds[pi].y}" x2="${gts[gi].x}" y2="${gts[gi].y}" stroke="var(--ink-soft)" stroke-width="1.5" stroke-dasharray="5"/>`; });
+  preds.forEach(p => { html += `<circle cx="${p.x}" cy="${p.y}" r="14" fill="${p.color}" stroke="var(--line)" stroke-width="2"/>`; });
+  gts.forEach(g => { html += `<circle cx="${g.x}" cy="${g.y}" r="14" fill="${g.color}" stroke="var(--line)" stroke-width="2"/>`; });
+  html += '<text x="60" y="245" text-anchor="middle" class="label">Predictions</text><text x="340" y="245" text-anchor="middle" class="label">Ground Truth</text>';
+  svg.innerHTML = html;
+}
+drawHungarian();
+document.getElementById('hungarianBtn').addEventListener('click', drawHungarian);
+
+// === Patchify ===
+const patchSizes = [1,2,4,8,16,32];
+function drawPatchify(idx) {
+  const svg = document.getElementById('patchifySvg');
+  const P = patchSizes[idx], gridSize = 32, patchCellSize = 300/(gridSize/P);
+  let html = '<rect x="10" y="10" width="300" height="300" fill="var(--bg-deep)" stroke="var(--line)" stroke-width="2"/>';
+  for (let i = 0; i <= gridSize/P; i++) { const pos = 10+i*patchCellSize; html += `<line x1="${pos}" y1="10" x2="${pos}" y2="310" stroke="var(--accent-coral)" stroke-width="2"/><line x1="10" y1="${pos}" x2="310" y2="${pos}" stroke="var(--accent-coral)" stroke-width="2"/>`; }
+  svg.innerHTML = html;
+  const tokens = (gridSize/P)*(gridSize/P);
+  document.getElementById('patchInfo').textContent = `Patch ${P}×${P} → Token count: ${tokens} → Attention cost: O(${(tokens*tokens).toLocaleString()})`;
+}
+drawPatchify(1);
+document.getElementById('patchSlider').addEventListener('input', function() { drawPatchify(+this.value); });
+})();
+</script>
+<script>
+// === SAM Simulation ===
+function drawSAM() {
+  const svg = document.getElementById('samSvg');
+  svg.innerHTML = `<rect x="0" y="0" width="400" height="280" fill="#87CEEB" rx="4"/><circle cx="340" cy="50" r="30" fill="#FFD700" data-obj="sun"/><rect x="250" y="120" width="80" height="100" fill="#8B4513" data-obj="house"/><polygon points="250,120 290,80 330,120" fill="#CC3333" data-obj="house"/><rect x="275" y="180" width="20" height="40" fill="#4a3f30" data-obj="house"/><path d="M50,280 Q70,180 90,280" fill="#228B22" data-obj="tree"/><path d="M55,200 Q70,130 85,200" fill="#2E8B57" data-obj="tree"/><path d="M62,150 Q70,100 78,150" fill="#32CD32" data-obj="tree"/><rect x="55" y="240" width="30" height="40" fill="#8B4513" data-obj="tree"/><ellipse cx="200" cy="250" rx="35" ry="25" fill="#808080" data-obj="cat"/><ellipse cx="185" cy="235" rx="8" ry="12" fill="#808080" data-obj="cat"/><ellipse cx="215" cy="235" rx="8" ry="12" fill="#808080" data-obj="cat"/><rect x="0" y="260" width="400" height="20" fill="#228B22"/>`;
+  svg.querySelectorAll('[data-obj]').forEach(el => {
+    el.style.cursor = 'pointer';
+    el.addEventListener('click', function(e) {
+      e.stopPropagation();
+      const obj = this.dataset.obj;
+      svg.querySelectorAll('.sam-mask').forEach(m => m.remove());
+      const colors = {sun:'rgba(255,215,0,0.4)',house:'rgba(204,51,51,0.4)',tree:'rgba(34,139,34,0.4)',cat:'rgba(128,128,128,0.4)'};
+      svg.querySelectorAll(`[data-obj="${obj}"]`).forEach(target => {
+        const clone = target.cloneNode(true); clone.classList.add('sam-mask');
+        clone.style.fill = colors[obj]; clone.style.stroke = colors[obj].replace('0.4','0.8');
+        clone.style.strokeWidth = '3'; clone.style.pointerEvents = 'none'; svg.appendChild(clone);
+      });
+      document.getElementById('samInfo').textContent = `已分割: ${obj} · Mask Decoder: ~10ms`;
+    });
+  });
+}
+drawSAM();
+
+// === VLM Switcher ===
+function drawVLM(type) {
+  const svg = document.getElementById('vlmSvg');
+  const d = {
+    llava:`<rect x="10" y="60" width="90" height="80" rx="4" class="stroke fill-blue"/><text x="55" y="105" text-anchor="middle" class="label">CLIP ViT</text><text x="55" y="155" text-anchor="middle" style="font-size:11px;fill:var(--ink-soft)">576 tokens</text><line x1="100" y1="100" x2="150" y2="100" class="stroke" marker-end="url(#arrow)"/><rect x="150" y="75" width="70" height="50" rx="4" class="stroke fill-mustard"/><text x="185" y="105" text-anchor="middle" class="label">MLP</text><line x1="220" y1="100" x2="270" y2="100" class="stroke" marker-end="url(#arrow)"/><rect x="270" y="40" width="100" height="120" rx="4" class="stroke fill-sage"/><text x="320" y="100" text-anchor="middle" class="label">LLM</text><line x1="370" y1="100" x2="420" y2="100" class="stroke" marker-end="url(#arrow)"/><text x="455" y="105" text-anchor="middle" class="label">Output</text>`,
+    qwen:`<rect x="10" y="60" width="90" height="80" rx="4" class="stroke fill-blue"/><text x="55" y="105" text-anchor="middle" class="label">ViT</text><line x1="100" y1="100" x2="140" y2="100" class="stroke" marker-end="url(#arrow)"/><rect x="140" y="55" width="100" height="90" rx="4" class="stroke fill-plum"/><text x="190" y="95" text-anchor="middle" class="label">Cross-Attn</text><text x="190" y="115" text-anchor="middle" style="font-size:10px;fill:var(--ink-soft)">256 queries</text><line x1="240" y1="100" x2="280" y2="100" class="stroke" marker-end="url(#arrow)"/><rect x="280" y="40" width="100" height="120" rx="4" class="stroke fill-sage"/><text x="330" y="100" text-anchor="middle" class="label">LLM</text><line x1="380" y1="100" x2="420" y2="100" class="stroke" marker-end="url(#arrow)"/><text x="455" y="105" text-anchor="middle" class="label">Output</text>`,
+    native:`<rect x="50" y="30" width="80" height="50" rx="4" class="stroke fill-blue"/><text x="90" y="60" text-anchor="middle" class="label">Image</text><rect x="150" y="30" width="80" height="50" rx="4" class="stroke fill-sage"/><text x="190" y="60" text-anchor="middle" class="label">Text</text><rect x="250" y="30" width="80" height="50" rx="4" class="stroke fill-pink"/><text x="290" y="60" text-anchor="middle" class="label">Audio</text><line x1="90" y1="80" x2="190" y2="110" class="stroke"/><line x1="190" y1="80" x2="190" y2="110" class="stroke"/><line x1="290" y1="80" x2="190" y2="110" class="stroke"/><rect x="120" y="110" width="140" height="60" rx="4" class="stroke fill-mustard"/><text x="190" y="145" text-anchor="middle" class="label">Unified Transformer</text><text x="190" y="185" text-anchor="middle" style="font-size:11px;fill:var(--ink-soft)">All modalities as tokens</text>`
+  };
+  svg.innerHTML = `<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="var(--line)"/></marker></defs>` + d[type];
+}
+drawVLM('llava');
+document.getElementById('vlmBtnGroup').addEventListener('click', function(e) {
+  if (!e.target.dataset.vlm) return;
+  this.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+  e.target.classList.add('active'); drawVLM(e.target.dataset.vlm);
+});
+
+// === MoE Tokens ===
+const MOE_CHARS = '今天天氣真好我們去公園散步吧'.split('');
+const EXPERT_COLORS = ['#e07a5f','#e3a857','#81a684','#6a8caf','#d4a5a5','#8a6a8a','#b07156','#5a8a6a'];
+function drawMoE() {
+  const container = document.getElementById('moeTokens'); container.innerHTML = '';
+  MOE_CHARS.forEach(ch => {
+    const e1 = Math.floor(Math.random()*8); let e2 = Math.floor(Math.random()*8); while(e2===e1) e2 = Math.floor(Math.random()*8);
+    const box = document.createElement('div'); box.className = 'token-box';
+    box.innerHTML = `${ch}<div class="expert-dots"><span class="expert-dot" style="background:${EXPERT_COLORS[e1]}"></span><span class="expert-dot" style="background:${EXPERT_COLORS[e2]}"></span></div>`;
+    container.appendChild(box);
+  });
+}
+drawMoE();
+document.getElementById('moeBtn').addEventListener('click', drawMoE);
+
+// === MoE Load Balance ===
+const moeBarsEl = document.getElementById('moeBars');
+let moeLoads = new Array(8).fill(0);
+function renderMoeBars() {
+  const max = Math.max(...moeLoads, 1);
+  moeBarsEl.innerHTML = '';
+  moeLoads.forEach((load, i) => {
+    const pct = (load / max) * 130;
+    const imbalanced = load > max * 0.8 && max > 5;
+    const wrap = document.createElement('div'); wrap.className = 'moe-bar-wrap';
+    wrap.innerHTML = `<span class="moe-bar-val">${load}</span><div class="moe-bar" style="height:${pct}px;background:${imbalanced ? '#dc3545' : EXPERT_COLORS[i]}"></div><span class="moe-bar-label">E${i}</span>`;
+    moeBarsEl.appendChild(wrap);
+  });
+  const maxLoad = Math.max(...moeLoads), minLoad = Math.min(...moeLoads);
+  const warn = document.getElementById('moeWarning');
+  if (maxLoad > 0 && maxLoad > minLoad * 3) { warn.textContent = '⚠️ Load imbalance detected!'; }
+  else { warn.textContent = maxLoad > 0 ? '✓ Balanced' : ''; }
+}
+renderMoeBars();
+let auxLossOn = false;
+document.getElementById('moeRouteBtn').addEventListener('click', () => {
+  const batchSize = 32;
+  if (auxLossOn) { for (let i = 0; i < batchSize; i++) { const e = Math.floor(Math.random()*8); moeLoads[e]++; const e2 = Math.floor(Math.random()*8); moeLoads[e2]++; } }
+  else { const hot = Math.floor(Math.random()*8); for (let i = 0; i < batchSize; i++) { const r = Math.random(); const e = r < 0.5 ? hot : Math.floor(Math.random()*8); moeLoads[e]++; const e2 = Math.floor(Math.random()*8); moeLoads[e2]++; } }
+  renderMoeBars();
+  const total = moeLoads.reduce((a,b)=>a+b,0);
+  document.getElementById('moeBalanceInfo').textContent = `Total routes: ${total} | Aux loss: ${auxLossOn?'ON':'OFF'}`;
+});
+document.getElementById('moeAuxBtn').addEventListener('click', function() {
+  auxLossOn = !auxLossOn; this.textContent = `Aux Loss: ${auxLossOn?'ON':'OFF'}`;
+  this.classList.toggle('btn-sage', auxLossOn);
+  moeLoads = new Array(8).fill(0); renderMoeBars();
+});
+</script>
+<script>
+// === SSM State Viewer ===
+const ssmBarsEl = document.getElementById('ssmBars');
+const STATE_DIM = 8;
+let ssmState = new Array(STATE_DIM).fill(0);
+function renderSSMBars() {
+  ssmBarsEl.innerHTML = '';
+  const max = Math.max(...ssmState.map(Math.abs), 0.01);
+  ssmState.forEach((v, i) => {
+    const h = Math.abs(v) / max * 80;
+    const bar = document.createElement('div'); bar.className = 'ssm-bar';
+    bar.style.height = h + 'px';
+    bar.style.background = v >= 0 ? 'var(--accent-blue)' : 'var(--accent-coral)';
+    ssmBarsEl.appendChild(bar);
+  });
+}
+renderSSMBars();
+document.getElementById('ssmInput').addEventListener('input', function() {
+  const text = this.value;
+  ssmState = new Array(STATE_DIM).fill(0);
+  const A = -0.5;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    for (let d = 0; d < STATE_DIM; d++) {
+      const B = Math.sin(code * (d + 1) * 0.1) * 0.8;
+      const delta = (code % (d + 2)) / 10;
+      ssmState[d] = ssmState[d] * Math.exp(A * (0.3 + delta)) + B;
+    }
+  }
+  renderSSMBars();
+  document.getElementById('ssmInfo').textContent = `${text.length} tokens processed | State norm: ${Math.sqrt(ssmState.reduce((a,v)=>a+v*v,0)).toFixed(2)}`;
+});
+
+// === Complexity Chart ===
+function drawComplexity(maxK) {
+  const svg = document.getElementById('complexitySvg');
+  const W=360,H=210,ox=30,oy=10;
+  const maxN2 = maxK*maxK, scaleY = H/maxN2, scaleX = W/maxK;
+  let pathN2 = `M${ox},${oy+H}`, pathLin = `M${ox},${oy+H}`;
+  for (let x = 0; x <= maxK; x += maxK/50) {
+    const px = ox+x*scaleX;
+    pathN2 += ` L${px},${oy+H-(x*x)*scaleY}`;
+    pathLin += ` L${px},${oy+H-x*scaleY*(maxN2/maxK)}`;
+  }
+  svg.innerHTML = `<line x1="${ox}" y1="${oy}" x2="${ox}" y2="${oy+H}" stroke="var(--line)" stroke-width="1.5"/><line x1="${ox}" y1="${oy+H}" x2="${ox+W}" y2="${oy+H}" stroke="var(--line)" stroke-width="1.5"/><path d="${pathN2}" fill="none" stroke="var(--accent-coral)" stroke-width="2.5"/><path d="${pathLin}" fill="none" stroke="var(--accent-sage)" stroke-width="2.5"/><circle cx="${ox+W-20}" cy="${oy+20}" r="6" fill="var(--accent-coral)"/><text x="${ox+W-10}" y="${oy+25}" class="label" style="font-size:12px">O(n²) Transformer</text><circle cx="${ox+W-20}" cy="${oy+42}" r="6" fill="var(--accent-sage)"/><text x="${ox+W-10}" y="${oy+47}" class="label" style="font-size:12px">O(n) Mamba</text><text x="${ox+W/2}" y="${oy+H+20}" text-anchor="middle" class="label">Sequence Length (k)</text>`;
+}
+drawComplexity(32);
+document.getElementById('complexitySlider').addEventListener('input', function() {
+  document.getElementById('complexityVal').textContent = this.value+'k';
+  drawComplexity(+this.value);
+});
+
+// === Attention Heatmap ===
+const ATTN_TOKENS = '我今天去了一家很好吃的餐廳'.split('');
+const attnEl = document.getElementById('attnHeatmap');
+const attnWeights = ATTN_TOKENS.map((_, qi) => ATTN_TOKENS.map((_, ki) => {
+  const dist = Math.abs(qi - ki);
+  return Math.exp(-dist * 0.4) * (0.5 + Math.random() * 0.5);
+}));
+function renderAttnTokens(hoverIdx) {
+  attnEl.innerHTML = '';
+  ATTN_TOKENS.forEach((ch, i) => {
+    const el = document.createElement('span'); el.className = 'attn-token'; el.textContent = ch;
+    if (hoverIdx !== null) {
+      const w = attnWeights[hoverIdx][i];
+      const alpha = Math.min(w, 1);
+      el.style.background = `rgba(224,122,95,${alpha * 0.7})`;
+      el.style.color = alpha > 0.5 ? 'white' : 'var(--ink)';
+      if (i === hoverIdx) { el.style.border = '2px solid var(--accent-coral)'; el.style.fontWeight = '700'; }
+    }
+    el.addEventListener('mouseenter', () => renderAttnTokens(i));
+    el.addEventListener('mouseleave', () => renderAttnTokens(null));
+    attnEl.appendChild(el);
+  });
+}
+renderAttnTokens(null);
+
+// === FlashAttention Memory ===
+function updateFlashBars() {
+  const seqLen = +document.getElementById('flashSlider').value;
+  document.getElementById('flashSeqVal').textContent = seqLen;
+  const dModel = 128;
+  const stdMem = (seqLen * seqLen * 4) / (1024 * 1024);
+  const flashMem = (seqLen * dModel * 4 * 3) / (1024 * 1024);
+  const maxMem = Math.max(stdMem, 1);
+  const stdPct = Math.min((stdMem / maxMem) * 100, 100);
+  const flashPct = Math.min((flashMem / maxMem) * 100, 100);
+  document.getElementById('flashStdBar').style.width = stdPct + '%';
+  document.getElementById('flashStdBar').textContent = stdMem >= 1024 ? (stdMem/1024).toFixed(1)+' GB' : stdMem.toFixed(1)+' MB';
+  document.getElementById('flashFABar').style.width = Math.max(flashPct, 3) + '%';
+  document.getElementById('flashFABar').textContent = flashMem.toFixed(1)+' MB';
+  document.getElementById('flashInfo').textContent = `Seq=${seqLen} | Standard: ${stdMem>=1024?(stdMem/1024).toFixed(1)+' GB':stdMem.toFixed(0)+' MB'} (O(n²)) | Flash: ${flashMem.toFixed(0)} MB (O(n))`;
+}
+document.getElementById('flashSlider').addEventListener('input', updateFlashBars);
+updateFlashBars();
+
+// === RoPE ===
+function drawRoPE(pos) {
+  const svg = document.getElementById('ropeSvg');
+  const cx=125,cy=125,r=90,theta=0.1,angle=pos*theta;
+  const ex = cx+r*Math.cos(angle), ey = cy-r*Math.sin(angle);
+  svg.innerHTML = `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="var(--bg-deep)" stroke-width="2"/><line x1="${cx-r-10}" y1="${cy}" x2="${cx+r+10}" y2="${cy}" stroke="var(--grid)" stroke-width="1"/><line x1="${cx}" y1="${cy-r-10}" x2="${cx}" y2="${cy+r+10}" stroke="var(--grid)" stroke-width="1"/><line x1="${cx}" y1="${cy}" x2="${ex}" y2="${ey}" stroke="var(--accent-coral)" stroke-width="3" stroke-linecap="round"/><circle cx="${ex}" cy="${ey}" r="6" fill="var(--accent-coral)" stroke="var(--line)" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="4" fill="var(--line)"/><text x="${cx}" y="${cy+r+25}" text-anchor="middle" class="label">position = ${pos}</text>`;
+  document.getElementById('ropeAngle').textContent = `角度 = ${pos} × θ = ${(angle*180/Math.PI).toFixed(1)}°`;
+}
+drawRoPE(0);
+document.getElementById('ropeSlider').addEventListener('input', function() { document.getElementById('ropeVal').textContent = this.value; drawRoPE(+this.value); });
+
+// === Scaling Law ===
+function updateScaling() {
+  const nSlider = document.getElementById('scalingNSlider'), dSlider = document.getElementById('scalingDSlider');
+  const nVal = Math.pow(10, 9+nSlider.value/100*3), dVal = Math.pow(10, 11+dSlider.value/100*2.2);
+  const nLabel = nVal>=1e12?(nVal/1e12).toFixed(1)+'T':nVal>=1e9?(nVal/1e9).toFixed(1)+'B':(nVal/1e6).toFixed(0)+'M';
+  const dLabel = dVal>=1e12?(dVal/1e12).toFixed(1)+'T':(dVal/1e9).toFixed(0)+'B';
+  document.getElementById('scalingN').textContent = nLabel;
+  document.getElementById('scalingD').textContent = dLabel;
+  const loss = 0.5*Math.pow(nVal/1e9,-0.076)+0.5*Math.pow(dVal/1e9,-0.095)+1.7;
+  const ratio = dVal/nVal;
+  const ok = ratio>=15&&ratio<=25;
+  document.getElementById('scalingInfo').textContent = `Loss ≈ ${loss.toFixed(2)} | Ratio: ${ratio.toFixed(0)} tokens/param ${ok?'✓ Chinchilla optimal':'(Chinchilla: ~20)'}`;
+  drawScalingChart(nVal, dVal);
+}
+function drawScalingChart(N, D) {
+  const svg = document.getElementById('scalingSvg');
+  const W=360,H=200,ox=30,oy=10;
+  let html = `<line x1="${ox}" y1="${oy}" x2="${ox}" y2="${oy+H}" stroke="var(--line)" stroke-width="1.5"/><line x1="${ox}" y1="${oy+H}" x2="${ox+W}" y2="${oy+H}" stroke="var(--line)" stroke-width="1.5"/>`;
+  let pathPoints = '';
+  for (let i=0;i<=50;i++){const n=Math.pow(10,9+i/50*3),d=n*20,loss=0.5*Math.pow(n/1e9,-0.076)+0.5*Math.pow(d/1e9,-0.095)+1.7;const px=ox+(i/50)*W,py=oy+H-((loss-1.7)/0.7)*H;pathPoints+=(i===0?'M':' L')+`${px},${Math.max(oy,Math.min(oy+H,py))}`;}
+  html += `<path d="${pathPoints}" fill="none" stroke="var(--accent-sage)" stroke-width="2" stroke-dasharray="5"/>`;
+  const loss=0.5*Math.pow(N/1e9,-0.076)+0.5*Math.pow(D/1e9,-0.095)+1.7;
+  const nPos=ox+(Math.log10(N/1e9)/3)*W,lossPos=oy+H-((loss-1.7)/0.7)*H;
+  html+=`<circle cx="${Math.max(ox,Math.min(ox+W,nPos))}" cy="${Math.max(oy,Math.min(oy+H,lossPos))}" r="7" fill="var(--accent-coral)" stroke="var(--line)" stroke-width="2"/>`;
+  html+=`<text x="${ox+W-60}" y="${oy+20}" class="label" style="font-size:11px;fill:var(--accent-sage)">— Chinchilla</text>`;
+  svg.innerHTML = html;
+}
+document.getElementById('scalingNSlider').addEventListener('input', updateScaling);
+document.getElementById('scalingDSlider').addEventListener('input', updateScaling);
+updateScaling();
+
+// === Softmax Temperature Playground ===
+const SM_WORDS = [['貓', 3.2], ['機器人', 2.4], ['天空', 1.6], ['海', 1.0], ['咖啡', 0.4]];
+const softmaxBars = document.getElementById('softmaxBars');
+function renderSoftmax(T) {
+  const exps = SM_WORDS.map(w => Math.exp(w[1] / T));
+  const sum = exps.reduce((a, b) => a + b, 0);
+  softmaxBars.innerHTML = '';
+  SM_WORDS.forEach((w, i) => {
+    const p = exps[i] / sum;
+    const row = document.createElement('div'); row.className = 'softmax-row';
+    row.innerHTML = `<span class="softmax-label">${w[0]}</span><div class="softmax-track"><div class="softmax-fill" style="width:${(p * 100).toFixed(1)}%">${(p * 100).toFixed(0)}%</div></div>`;
+    softmaxBars.appendChild(row);
+  });
+}
+const tempSlider = document.getElementById('tempSlider');
+if (tempSlider) {
+  const tempVal = document.getElementById('tempVal'), tempInfo = document.getElementById('tempInfo');
+  renderSoftmax(1.0);
+  tempSlider.addEventListener('input', function() {
+    const T = +this.value / 100;
+    tempVal.textContent = T.toFixed(2);
+    renderSoftmax(T);
+    tempInfo.textContent = T < 0.5 ? '🥶 低溫：幾乎總是選最高分的字（保守、可重現）'
+      : T > 1.4 ? '🔥 高溫：分布變平，輸出更隨機、更有創意（也更容易離題）'
+      : '🌡 中溫：在準確與多樣之間取得平衡（一般預設 ≈ 1.0）';
+  });
+}
+
+// === Confetti burst ===
+const CONFETTI_COLORS = ['#e07a5f', '#e3a857', '#81a684', '#6a8caf', '#8a6a8a', '#d4a5a5'];
+function burstConfetti(x, y) {
+  for (let i = 0; i < 26; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    const dx = (Math.sin(i * 1.7) * 0.6 + (i % 7 - 3)) * 26;
+    c.style.left = (x + dx) + 'px'; c.style.top = y + 'px';
+    c.style.background = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
+    c.style.animation = `confettiFall ${0.9 + (i % 5) * 0.16}s cubic-bezier(.22,1,.36,1) forwards`;
+    c.style.animationDelay = (i % 4 * 30) + 'ms';
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 1900);
+  }
+}
+
+// === Quizzes (with score tracking) ===
+let quizCorrect = 0;
+const quizScoreEl = document.getElementById('quizScore');
+const TOTAL_QUIZZES = document.querySelectorAll('.quiz-card').length;
+function bumpScore() {
+  quizCorrect++;
+  if (quizScoreEl) {
+    quizScoreEl.textContent = `🎯 ${quizCorrect}/${TOTAL_QUIZZES}`;
+    quizScoreEl.classList.remove('bump'); void quizScoreEl.offsetWidth; quizScoreEl.classList.add('bump');
+    if (quizCorrect === TOTAL_QUIZZES) quizScoreEl.textContent = `🏆 ${quizCorrect}/${TOTAL_QUIZZES} 全對！`;
+  }
+}
+document.querySelectorAll('.quiz-card').forEach(card => {
+  const opts = card.querySelectorAll('.quiz-opt');
+  const fb = card.querySelector('.quiz-feedback');
+  let answered = false;
+  opts.forEach(opt => {
+    opt.addEventListener('click', () => {
+      if (answered) return;
+      answered = true;
+      if (opt.dataset.correct) {
+        opt.classList.add('correct'); fb.textContent = '✓ 正確！'; fb.style.color = '#28a745';
+        const r = opt.getBoundingClientRect();
+        burstConfetti(r.left + r.width / 2, r.top + r.height / 2);
+        bumpScore();
+      } else {
+        opt.classList.add('wrong'); fb.textContent = '✗ 再想想看'; fb.style.color = '#dc3545';
+        opts.forEach(o => { if (o.dataset.correct) o.classList.add('correct'); });
+      }
+    });
+  });
+});
+
+</script>
 </body>
 </html>
